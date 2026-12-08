@@ -492,5 +492,76 @@
   },
   "start_date": "2026-11-30",
   "week_num": 7
+ },
+ {
+  "end_date": "2026-12-13",
+  "id": 9,
+  "is_test": false,
+  "season": 2026,
+  "slate_generated_at": "2026-12-08T03:11:11.962757+00:00",
+  "slate_inputs": {
+   "notes": [],
+   "pool_size": 27,
+   "prefs": {
+    "never_repeat": [
+     "LAL"
+    ],
+    "repeat_priority": [
+     "SAC"
+    ],
+    "top_team_max_rank": {
+     "LAL": 3
+    },
+    "top_teams": 6,
+    "weights": {
+     "LAL": 0.0,
+     "SAC": 2.0
+    }
+   },
+   "ranking": [
+    "SAS",
+    "HOU",
+    "LAL",
+    "MIN",
+    "PHI",
+    "MEM",
+    "BOS",
+    "POR",
+    "ATL",
+    "DET",
+    "MIA",
+    "DEN",
+    "DAL",
+    "GSW",
+    "ORL",
+    "NYK",
+    "OKC",
+    "PHX",
+    "CLE",
+    "IND",
+    "CHI",
+    "TOR",
+    "WAS",
+    "NOP",
+    "BKN",
+    "UTA",
+    "CHA",
+    "LAC",
+    "MIL",
+    "SAC"
+   ],
+   "records_season": 2026,
+   "seed": "2026-8",
+   "top_teams": [
+    "HOU",
+    "LAL",
+    "MEM",
+    "MIN",
+    "PHI",
+    "SAS"
+   ]
+  },
+  "start_date": "2026-12-07",
+  "week_num": 8
  }
 ]
