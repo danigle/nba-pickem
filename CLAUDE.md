@@ -23,6 +23,7 @@ See README.md for the full setup steps.
 - [x] Reload verified: 2025–26 = 1,230 regular + 1 Cup Final + 91 postseason (incl. 6 Play-In); 2026–27 regular season Oct 20 – Apr 11
 - [x] Pages deployed; `PICKEM_ENABLED=true`; 3 players added; Week 1 slate preview passes every rule
 - [ ] Fake test week with friends
+- [ ] Custom domain `nba-pickem.dackie.com`: DNS CNAME → `danigle.github.io`, set in Settings → Pages, Enforce HTTPS; old `danigle.github.io/nba-pickem/?t=…` links should redirect (check the token survives)
 - [ ] December: add the 2026–27 Cup Final id to `cup_final_game_ids` in `jobs/league.toml`
 
 ## Locked Decisions
