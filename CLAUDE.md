@@ -23,6 +23,7 @@ See README.md for the full setup steps.
 - [x] Reload verified: 2025–26 = 1,230 regular + 1 Cup Final + 91 postseason (incl. 6 Play-In); 2026–27 regular season Oct 20 – Apr 11
 - [x] Pages deployed; `PICKEM_ENABLED=true`; 3 players added; Week 1 slate preview passes every rule
 - [ ] Fake test week with friends
+- [ ] Custom domain `nba-pickem.dackie.com`: DNS CNAME → `danigle.github.io`, set in Settings → Pages, Enforce HTTPS; old `danigle.github.io/nba-pickem/?t=…` links should redirect (check the token survives)
 - [ ] December: add the 2026–27 Cup Final id to `cup_final_game_ids` in `jobs/league.toml`
 
 ## Locked Decisions
@@ -93,7 +94,7 @@ Daniel can add his own rules and favoritism. Preferences live in a versioned con
 - Secrets (API key, Supabase service key) live in GitHub Actions secrets, never in the repo.
 - Verify balldontlie's game object includes a usable tip-off datetime before building lock logic.
 - Verify how balldontlie flags preseason and NBA Cup Final games so they can be excluded (and whether preseason games are returned at all on the free tier — affects the test plan).
-- **GitHub Actions cron:** runs in UTC and starts late; on-the-hour schedules ran 4–8 hours late in practice (Sep 2026), so schedules use odd minutes. Scheduled workflows are disabled after 60 days without repo activity; the daily job re-enables them via the API (runs OK; whether it resets the clock is unproven, so check Actions runs periodically).
+- **GitHub Actions cron:** runs in UTC and starts late; on-the-hour schedules ran 4–8 hours late in practice (Sep 2026), so schedules use odd minutes. Scheduled workflows are disabled after 60 days without repo activity; the daily job re-enables them via the API. Proven Dec 8 2026: all scheduled workflows still active and running 63 days after the last commit to main (Oct 6). Delays grew to 11–14 hours by December.
 - **Failure alerts:** the `Failure alert` workflow (workflow_run) watches Daily scores, Weekly slate, Live scores and Weekly backup, and opens/comments on an issue @mentioning danigle via `.github/scripts/report-failure.sh`. It runs separately because GitHub sometimes can't start a job at all ("job was not acquired by Runner", Oct 5 2026), and an in-job alert step can't fire then.
 - **Monday slate retries:** Weekly slate runs Mon 13:37, Mon 19:37 and Tue 13:37 UTC; generation is idempotent (an existing slate means success, nothing to do), so retries are safe.
 - **Runner pinned to `ubuntu-24.04`:** `ubuntu-latest` moves to Ubuntu 26 starting Oct 19 2026 (launch day). Upgrade deliberately, off-peak.

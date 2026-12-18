@@ -35,7 +35,7 @@ The project brief and rules are in [`CLAUDE.md`](CLAUDE.md).
 10. **Players:** in the Supabase SQL editor (keeps tokens out of public logs):
     ```sql
     insert into players (display_name) values ('Daniel'), ('Pat')
-    returning display_name, 'https://danigle.github.io/nba-pickem/?t=' || access_token as link;
+    returning display_name, 'https://nba-pickem.dackie.com/?t=' || access_token as link;
     ```
     Or locally: `python jobs/make_player.py "Name"` (needs the three env vars).
 
