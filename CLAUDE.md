@@ -126,6 +126,18 @@ Daniel can add his own rules and favoritism. Preferences live in a versioned con
 6. Test with friends on fake seeded games; fix what breaks
 7. Wipe test data, load real data, generate Week 1 slate Mon Oct 19
 
+## Post-V1 Roadmap (decided Dec 2026)
+Build in the offseason (mid-April on), never mid-season: both rework the security layer that guards picks. Accounts first, then leagues.
+
+1. **Accounts** (~3–5 sessions): Supabase Auth (Google or Discord login; email magic links need an SMTP provider). `players` links to auth users; the pick functions check the signed-in user instead of a token. A one-time "claim your account" step (open your old link, sign in) carries existing players' picks over. Likely needs supabase-js, the first front-end dependency: needs approval.
+2. **Multiple leagues** (~1–2 weeks), each with its own slate and settings:
+   - **Commissioner controls:** team preferences (weights, top-team overrides, repeat priority), games per week (slate size, guardrail 1–10) and max league size (players). Pick days stay fixed: Thu–Sun games, Mon–Wed pick window. The top-team pool (top 6) stays global.
+   - **League creation:** phase 1 invite only; phase 2 anyone with an account.
+   - **Players** can join several leagues. Picks are stored per league, since the same game can be in two leagues' slates.
+   - **Slates:** one per league per week, seeded by league + season + week. Game data stays shared (one balldontlie ingest).
+   - **Migration:** the current league becomes League 1, and `slate_prefs.toml` becomes its settings in the database.
+   - **Security:** players see only their own leagues' picks; only a league's commissioner changes its settings. Add security tests for each.
+
 ## Out of Scope for V1
 Spreads, confidence points, tiebreakers, chat, native app, multiple leagues, public signup, AI features, automated reminders.
 
