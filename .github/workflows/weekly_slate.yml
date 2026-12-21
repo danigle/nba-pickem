@@ -5,9 +5,12 @@ name: Weekly slate
 
 on:
   schedule:
-    # Mondays 13:37 UTC = 6:37am PDT / 5:37am PST (off the top of the hour, which GitHub delays).
-    # Retries Monday afternoon and Tuesday morning in case GitHub can't start the job;
-    # once the week has a slate, later runs do nothing.
+    # GitHub starts these late (up to ~21 hours by Dec 2026), so there are several
+    # Monday attempts: 08:37 and 10:37 UTC (after midnight PT, once Sunday's games
+    # are final), 13:37 and 19:37 UTC, plus Tuesday 13:37 UTC. Off the top of the
+    # hour, which GitHub delays most. Once the week has a slate, later runs do nothing.
+    - cron: "37 8 * * 1"
+    - cron: "37 10 * * 1"
     - cron: "37 13 * * 1"
     - cron: "37 19 * * 1"
     - cron: "37 13 * * 2"

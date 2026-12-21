@@ -55,7 +55,7 @@ python jobs/fake_week.py wipe                                 # delete all test 
 |---|---|---|
 | **Daily scores** | Daily ~2:23 AM PT | Full season refresh: scores, statuses, reschedules. Keeps Supabase awake. |
 | **Live scores** | Every 30 min, Thu–Sun nights | Same-night results for games in progress. Exits without API calls when nothing is on. |
-| **Weekly slate** | Mondays ~6:37 AM PT (retries Mon ~12:37 PM, Tue ~6:37 AM) | Refresh, then generate the Thu–Sun slate. Fails loudly on missing data; a retry after success does nothing. |
+| **Weekly slate** | Mondays from ~12:37 AM PT (retries through Tue ~5:37 AM PT; GitHub often starts it hours late) | Refresh, then generate the Thu–Sun slate. Fails loudly on missing data; a retry after success does nothing. |
 
 - **Failures** (including GitHub failing to start a job) open a GitHub issue that @mentions the commissioner, via the separate **Failure alert** workflow (one issue per job; repeat failures add comments). Close it once fixed.
 - **Timing:** GitHub can start scheduled jobs late, sometimes by hours; schedules avoid the top of the hour, which is the worst.
