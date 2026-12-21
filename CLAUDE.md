@@ -83,6 +83,7 @@ Daniel can add his own rules and favoritism. Preferences live in a versioned con
 | NBA data | balldontlie API, free tier (Teams + Games endpoints only) |
 | Scheduled jobs | GitHub Actions cron (Python) |
 | Front end | Static site on GitHub Pages, mobile-first, dark only |
+| Analytics | Umami Cloud (free), one `<script>` tag in each page's `<head>` |
 
 ## Constraints & Gotchas
 - **balldontlie free tier:** ~5 req/min; API key required in `Authorization` header (no Bearer). Standings endpoint is PAID — compute W-L ourselves from the Games table.
@@ -101,6 +102,7 @@ Daniel can add his own rules and favoritism. Preferences live in a versioned con
 - **Live scores:** `live_scores.py` runs every 30 min Thu–Mon UTC, refreshes only dates with games in their live window, and makes no API calls otherwise. Its own concurrency group, so it never bumps the daily/Monday jobs.
 - **Backups:** weekly to the public `backups` branch via `jobs/backup.py`: no tokens, only picks for games that have tipped off, no test data. Restore steps are in the README.
 - **Database tests:** `supabase/tests/security_test.sql` runs in CI after the migrations. Any change to migrations must keep it passing; add a case for any new rule.
+- **Umami analytics:** the tag must keep `data-exclude-search="true"`, or player tokens (`?t=…`) end up in Umami's recorded URLs and referrers. `data-domains` limits tracking to `nba-pickem.dackie.com`. It's the one third-party script on the site, an explicit exception to "no JS libraries".
 - **GitHub Pages (free)** requires a public repo — only the Supabase anon key may appear in front-end code.
 
 ## Data Model (see `supabase/migrations/`)
