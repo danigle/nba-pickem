@@ -70,10 +70,11 @@ Do it on a **Monday or Tuesday**, when no picks lock.
 2. Do the one-time settings above, then **Add a player** for everyone (existing names keep their history).
    Keep the temporary passwords for step 5.
 3. Merge the accounts pull request. The site switches to sign-in when the deploy finishes (~1 min).
-4. Run `supabase/migrations/006_cutover.sql`: private links stop working and everything is members only.
-5. Text each player the site address and their temporary password. Old links show "Private links have
+4. **Check it yourself before going further:** sign in, set your password, make a pick, open Weekly Picks
+   and Standings. If anything's wrong, revert the merge: private links still work until step 5.
+5. Run `supabase/migrations/006_cutover.sql`: private links stop working and everything is members only.
+6. Text each player the site address and their temporary password. Old links show "Private links have
    been retired. Sign in…".
-6. Sign in yourself, set your password, make a pick, and check Weekly Picks and Standings.
 
 ## Testing with fake games
 
