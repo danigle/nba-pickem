@@ -25,6 +25,7 @@
   --bad-soft: #3a1420;
   --bad-line: #fda4af;
   --locked-bg: #1b2438;
+  --field-line: #6b7a96;     /* form field borders: 3.96:1 on cards, 4.37:1 on the page (WCAG 1.4.11) */
   --display: "Oswald", "Arial Narrow", sans-serif;
 }
 
@@ -61,6 +62,55 @@ header h1 {
 /* Line the header up with the centered page content on wide screens. */
 header > * { max-width: 608px; margin-left: auto; margin-right: auto; }
 
+/* Title on the left, account menu on the right. */
+.head-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.head-row h1 { margin-bottom: 8px; }
+
+.account { position: relative; flex: none; }
+.account-btn {
+  font: inherit;
+  font-size: 0.9rem;
+  min-height: 44px;
+  padding: 8px 4px 8px 10px;
+  background: none;
+  border: 0;
+  color: var(--accent);
+  cursor: pointer;
+}
+.account-btn:focus-visible, .menu-list button:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
+.menu-list {
+  position: absolute;
+  right: 0;
+  top: 100%;
+  z-index: 3;
+  min-width: 180px;
+  padding: 4px 0;
+  background: var(--card);
+  border: 1px solid var(--field-line);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+}
+.menu-list button {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  font: inherit;
+  font-size: 0.95rem;
+  text-align: left;
+  color: var(--text);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.menu-list button + button { border-top: 1px solid var(--line); }
+
+/* Visible to screen readers only. */
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+
 nav { display: flex; gap: 4px; overflow-x: auto; }
 
 nav a {
@@ -96,6 +146,44 @@ h2 {
 }
 
 .notice.error { border-left-color: var(--bad); }
+
+/* ---------- Sign in and password forms ---------- */
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px 16px; }
+.card h2 { margin-top: 0; }
+.card label { display: block; font-size: 0.85rem; font-weight: 600; color: var(--muted); margin: 12px 0 6px; }
+.card input {
+  width: 100%;
+  font: inherit;
+  padding: 12px;
+  border-radius: 8px;
+  border: 1px solid var(--field-line);
+  background: var(--bg);
+  color: var(--text);
+}
+.card input:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+.card input[aria-invalid="true"] { border-color: var(--bad); }
+.hint { font-size: 0.8rem; color: var(--muted); margin: 6px 0 0; }
+.help { font-size: 0.85rem; color: var(--muted); margin: 14px 0 0; text-align: center; }
+
+.btn {
+  display: block;
+  width: 100%;
+  margin-top: 18px;
+  padding: 12px;
+  border: 2px solid var(--accent);
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font: 600 1.05rem var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+.btn.secondary { margin-top: 10px; background: none; color: var(--accent); }
+.btn:disabled { opacity: 0.7; cursor: default; }
+.btn:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
 
 /* ---------- My Picks ---------- */
 
@@ -196,7 +284,7 @@ select {
   font: inherit;
   padding: 6px 8px;
   border-radius: 8px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--field-line);
   background: var(--card);
   color: var(--text);
   margin-bottom: 12px;

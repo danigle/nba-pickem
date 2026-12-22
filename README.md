@@ -18,7 +18,7 @@ The project brief and rules are in [`CLAUDE.md`](CLAUDE.md).
 
 ### Supabase (~15 min)
 1. Sign up at supabase.com → **New project**. Free plan; region **West US**; save the database password in your password manager. Leave the Data API enabled.
-2. **SQL Editor → New query:** paste and **Run** each file in `supabase/migrations/`, in order: `001` → `002` → `003` → `004`. Each should say "Success. No rows returned."
+2. **SQL Editor → New query:** paste and **Run** each file in `supabase/migrations/`, in order: `001` → `002` → `003` → `004` → `005` → `006`. Each should say "Success. No rows returned." (A live league that predates accounts runs `005` and `006` as part of the [cutover](#cutover-to-accounts-one-time).)
 3. **Check:** Table Editor lists 6 tables, none flagged "RLS disabled". (RLS is switched on by `004`; nothing to toggle by hand.) Security Advisor may flag the views as "Security Definer View". That's intentional: it's how the views show standings without exposing tokens.
 4. **Keys:** Project Settings → API Keys. Note the project URL, the **publishable** key (or legacy anon), and the **secret** key (or legacy service_role).
 
@@ -32,12 +32,48 @@ The project brief and rules are in [`CLAUDE.md`](CLAUDE.md).
 
 ### Data and players
 9. **Load data:** Actions → **Admin** → Run workflow → `load-data` (~6 min: teams, last season, this season).
-10. **Players:** in the Supabase SQL editor (keeps tokens out of public logs):
-    ```sql
-    insert into players (display_name) values ('Daniel'), ('Pat')
-    returning display_name, 'https://nba-pickem.dackie.com/?t=' || access_token as link;
-    ```
-    Or locally: `python jobs/make_player.py "Name"` (needs the three env vars).
+10. **Accounts:** set up sign-in, then add each player (see [Accounts](#accounts)).
+
+## Accounts
+
+Players sign in with email + password. Accounts are invite only: the commissioner creates each one,
+and players text him when they forget their password. Emails stay in Supabase Auth; the league
+tables only store the account id.
+
+### One-time Supabase settings
+- **Authentication → Sign In / Providers → Email:** enabled. Turn **off** "Allow new users to sign up"
+  (invite only). Minimum password length: **8**.
+- **Authentication → Sign In / Providers → Email:** leave "Secure password change" **off**, so players can
+  change a temporary password right after signing in.
+
+### Add a player
+1. **Authentication → Users → Add user → Create new user:** their email, any password (it gets
+   replaced), and tick **Auto Confirm User**.
+2. **SQL Editor:**
+   ```sql
+   select link_account('Matt', 'matt@example.com');
+   ```
+   An existing player name keeps their picks and points; a new name adds a player. It returns a
+   **temporary password**: text it to them with the site address. On first sign-in they choose
+   their own password.
+
+### Reset a password
+```sql
+select reset_password('matt@example.com');
+```
+Returns a new temporary password to text them; they choose their own after signing in.
+Run these in the SQL editor only, never in GitHub Actions (public logs).
+
+### Cutover to accounts (one time)
+Do it on a **Monday or Tuesday**, when no picks lock.
+1. Run `supabase/migrations/005_accounts.sql` in the SQL editor. The live site keeps working.
+2. Do the one-time settings above, then **Add a player** for everyone (existing names keep their history).
+   Keep the temporary passwords for step 5.
+3. Merge the accounts pull request. The site switches to sign-in when the deploy finishes (~1 min).
+4. Run `supabase/migrations/006_cutover.sql`: private links stop working and everything is members only.
+5. Text each player the site address and their temporary password. Old links show "Private links have
+   been retired. Sign in…".
+6. Sign in yourself, set your password, make a pick, and check Weekly Picks and Standings.
 
 ## Testing with fake games
 
@@ -57,7 +93,7 @@ python jobs/fake_week.py wipe                                 # delete all test 
 | **Live scores** | Every 30 min, Thu–Sun nights | Same-night results for games in progress. Exits without API calls when nothing is on. |
 | **Weekly slate** | Mondays from ~12:37 AM PT (retries through Tue ~5:37 AM PT; GitHub often starts it hours late) | Refresh, then generate the Thu–Sun slate. Fails loudly on missing data; a retry after success does nothing. |
 
-- **Failures** (including GitHub failing to start a job) open a GitHub issue that @mentions the commissioner, via the separate **Failure alert** workflow (one issue per job; repeat failures add comments). Close it once fixed.
+- **Failures** of these jobs or a site deploy (including GitHub failing to start a job) open a GitHub issue that @mentions the commissioner, via the separate **Failure alert** workflow (one issue per job; repeat failures add comments). Close it once fixed.
 - **Timing:** GitHub can start scheduled jobs late, sometimes by hours; schedules avoid the top of the hour, which is the worst.
 - Preview a slate without saving: Actions → Admin → `slate-preview`, or `python jobs/generate_slate.py --dry-run --week 1`
 
@@ -66,10 +102,10 @@ python jobs/fake_week.py wipe                                 # delete all test 
 **Weekly backup** (Tuesdays ~3:41 AM PT, or Actions → Weekly backup → Run workflow) commits
 `players.json`, `weeks.json`, `slate_games.json` and `picks.json` to the **`backups`** branch.
 Each week is a commit, so git history holds every version. Backups are public-safe: **no access
-tokens**, and only picks for games that had already tipped off.
+tokens, emails or account ids**, and only picks for games that had already tipped off.
 
 ### Restoring from a backup
-1. Set up a fresh Supabase project and run migrations `001`–`004` (Setup steps 1–3).
+1. Set up a fresh Supabase project and run migrations `001`–`006` (Setup steps 1–3).
 2. Run Admin → `load-data` so the teams and games exist (picks reference them).
 3. Restore (locally, with the three env vars set):
    ```
@@ -78,14 +114,18 @@ tokens**, and only picks for games that had already tipped off.
    ```
    It loads players → weeks → slate_games → picks, keeping ids, then prints two `setval` lines to
    run in the SQL editor so the id counters catch up.
-4. Players get **new tokens**: `python jobs/make_player.py --list` and send everyone their new link.
+4. Accounts aren't in the backup (they live in Supabase Auth): **Add a player** for everyone, using
+   their existing names so they keep their picks and points.
 
 ## Tests
 
 - `pytest`: slate rules, API parsing, live-score gating, backup filtering.
-- **Database security tests** (`supabase/tests/security_test.sql`) run in CI on a clean Postgres 16:
-  pick locks (including a game that tipped off before its status updated), hidden picks, token
-  privacy and scoring.
+- **Database security tests** run in CI on a clean Postgres 16 (`supabase/tests/`):
+  - `security_test.sql`: pick locks (including a game that tipped off before its status updated),
+    hidden picks, token privacy and scoring
+  - `accounts_test.sql`: signed-in picks follow the same rules, players only touch their own data,
+    commissioner tools are SQL-editor only
+  - `cutover_test.sql`: after the cutover, signed-out visitors see nothing and private links are gone
 
 ```
 pip install -r jobs/requirements-dev.txt
