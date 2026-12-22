@@ -50,7 +50,12 @@ See README.md for the full setup steps.
 - **Background:** subtle hexagon pattern (stroke `rgba(147,160,184,0.08)`) behind cards only.
 - **Standings:** points bar sized to the leader, leader stripe + bold, "Back" column (points behind the leader). Season and weekly tables.
 - **Weekly Picks:** players are rows (league can grow to 10–12+), games are columns (≤7). Player name + weekly Pts are pinned; games scroll sideways on phones. Rows sorted by the week's points, then name. Names are never truncated: the name column fits the longest name. Game headers are compact (small matchup + score/time).
-- **Accessibility:** every text/background pair meets WCAG AA (4.5:1). Check new colors before shipping.
+- **Accessibility (ADA, standing rule):** the site must meet **WCAG 2.2 AA**. Every change is checked before shipping:
+  - every text/background pair meets 4.5:1 (3:1 for large text and UI borders); never color alone
+  - everything works by keyboard with a visible focus outline; scrollable tables are focusable regions
+  - every form field has a real `<label>` and the right `autocomplete` (`email`, `current-password`, `new-password`); errors are written out and announced (`role="alert"`); paste and password managers are never blocked
+  - tap targets at least 24×24px; pages work at 320px wide and 200% zoom without sideways page scroll
+  - automated scan: axe-core (WCAG 2.0–2.2 A/AA rules) at 375px and 1280px reports 0 violations, plus a manual keyboard pass
 - Title stays "NBA Pick'em" for now.
 
 ## Slate Selection Rules
@@ -127,9 +132,18 @@ Daniel can add his own rules and favoritism. Preferences live in a versioned con
 7. Wipe test data, load real data, generate Week 1 slate Mon Oct 19
 
 ## Post-V1 Roadmap (decided Dec 2026)
-Build in the offseason (mid-April on), never mid-season: both rework the security layer that guards picks. Accounts first, then leagues.
+Accounts now (mid-season, decided Dec 22); multiple leagues in the offseason (mid-April on).
 
-1. **Accounts** (~3–5 sessions): Supabase Auth (Google or Discord login; email magic links need an SMTP provider). `players` links to auth users; the pick functions check the signed-in user instead of a token. A one-time "claim your account" step (open your old link, sign in) carries existing players' picks over. Likely needs supabase-js, the first front-end dependency: needs approval.
+1. **Accounts** (in progress, ~3–5 sessions). Decisions:
+   - **Email + password** via Supabase Auth. No Google/Discord, no passkeys for now (passkeys are experimental in Supabase; maybe later as an optional add-on, with password as fallback).
+   - **Invite only:** public sign-up is off in Supabase; Daniel creates each account with a temporary password. On first sign-in (and after a reset) the player must set their own password (8+ characters).
+   - **Resets:** players text Daniel; he sets a new temporary password with a local script (never in GitHub Actions, whose logs are public). No email service needed yet; adding one (e.g. Resend) later turns on self-serve "Forgot password?".
+   - **Existing players** are matched to accounts by the email Daniel enters, so picks and standings carry over.
+   - **Accounts only after a Monday cutover:** private `?t=` links stop working; old links show "Private links have been retired. Sign in…".
+   - **Members only:** My Picks, Weekly Picks and Standings all require sign-in.
+   - **Front end:** Supabase's official JS library (supabase-js), version-pinned and saved in `site/`: an approved exception to "no JS libraries". Umami gets `data-exclude-hash="true"` too.
+   - Help text: "Forgot your password? Text Daniel."
+   - Mockups approved Dec 22: sign in, wrong password, set your password, signed-in account menu (Change password / Sign out), old-link notice.
 2. **Multiple leagues** (~1–2 weeks), each with its own slate and settings:
    - **Commissioner controls:** team preferences (weights, top-team overrides, repeat priority), games per week (slate size, guardrail 1–10) and max league size (players). Pick days stay fixed: Thu–Sun games, Mon–Wed pick window. The top-team pool (top 6) stays global.
    - **League creation:** phase 1 invite only; phase 2 anyone with an account.
@@ -145,4 +159,4 @@ Spreads, confidence points, tiebreakers, chat, native app, multiple leagues, pub
 - Owner: Daniel. Comfortable with SQL and Python; prefers direct, concise explanations.
 - Keep code simple and readable over clever.
 - Ask before adding dependencies or anything that could cost money.
-- Approved dependencies: `requests` (Python jobs), `pytest` (dev only). Front end uses plain `fetch()` — no JS libraries.
+- Approved dependencies: `requests` (Python jobs), `pytest` (dev only). Front end uses plain `fetch()`; no JS libraries except the approved ones: Umami's tag and supabase-js (for accounts).

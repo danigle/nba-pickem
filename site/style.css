@@ -157,6 +157,8 @@ h2 {
 /* ---------- Tables ---------- */
 
 .table-wrap { overflow-x: auto; margin-bottom: 24px; }
+/* Focusable so keyboard users can scroll wide tables (WCAG 2.1.1). */
+.table-wrap:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 
 table {
   width: 100%;
