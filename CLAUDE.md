@@ -24,6 +24,7 @@ See README.md for the full setup steps.
 - [x] Pages deployed; `PICKEM_ENABLED=true`; 3 players added; Week 1 slate preview passes every rule
 - [x] Test data wiped (Dec 18); Matt + Jeff testing on real games (Week 9)
 - [x] Custom domain `nba-pickem.dackie.com` (Dec 18): DNS CNAME → `danigle.github.io`, HTTPS enforced; old `danigle.github.io/nba-pickem/?t=…` links 301 to the new domain with the token kept
+- [ ] Accounts cutover (README → Accounts → Cutover): run 005, link every player, merge the accounts PR, run 006, text temporary passwords
 - [ ] December: add the 2026–27 Cup Final id to `cup_final_game_ids` in `jobs/league.toml`
 
 ## Locked Decisions
@@ -39,7 +40,7 @@ See README.md for the full setup steps.
 - **Pick visibility:** other players' picks are hidden until that game locks
 - **Postponed/cancelled games:** voided — no point, no penalty
 - **Reminders:** manual (group text) for V1
-- **Onboarding:** Daniel sends each player their private link by text or Discord. A script generates tokens + prints links.
+- **Onboarding:** invite only. Daniel creates each account (Supabase Auth → Add user), links it with `link_account()` and texts the player the site address + a temporary password; they set their own on first sign-in. Resets: `reset_password()`. (Before the accounts cutover: private `?t=` links.)
 - **Late joiners:** allowed; they start at 0 points.
 - **Budget:** $0 (free tiers only)
 
@@ -93,21 +94,23 @@ Daniel can add his own rules and favoritism. Preferences live in a versioned con
 ## Constraints & Gotchas
 - **balldontlie free tier:** ~5 req/min; API key required in `Authorization` header (no Bearer). Standings endpoint is PAID — compute W-L ourselves from the Games table.
 - **Supabase free tier:** pauses after ~7 days of inactivity. The daily results job keeps it awake in-season.
-- **Pick locks MUST be enforced in the database**, never only in the UI. With no logins, RLS can't identify the player — use a `SECURITY DEFINER` function (e.g., `submit_pick(token, game_id, team_id)`) that checks the token, `now() < tipoff_utc`, that the game is in the slate, and that the team plays in that game. Revoke direct INSERT/UPDATE on `picks` from anon.
-- **Never expose `access_token`.** Anon must not SELECT from `players` directly — expose a view without the token.
-- **Hidden picks must be enforced in the database too** — anon reads picks only through a view/function that filters to locked games (plus the caller's own picks via their token).
-- **No logins.** Each player gets a private link with a unique token. Proper auth only if this grows.
+- **Pick locks MUST be enforced in the database**, never only in the UI. The rules live in one internal `SECURITY DEFINER` function, `save_pick()`: `now() < tipoff_utc`, status still scheduled, the game is in a slate, and the team plays in that game. `submit_pick(game_id, team_id)` finds the signed-in player via `auth.uid()` and calls it. No direct INSERT/UPDATE on `picks` for anon or authenticated.
+- **Never expose `access_token`, account ids or emails.** Nobody but the owner reads `players` or `auth.users`; the site uses `players_public` (id + name only).
+- **Hidden picks must be enforced in the database too**: players read others' picks only through `get_week_picks()`, which returns locked games only, plus their own picks via `get_my_picks()`.
+- **Accounts (Supabase Auth, email + password)**, invite only, members only (Dec 2026; replaced private links). Sign-in and sessions use supabase-js; data requests stay plain `fetch()` with the session's access token. `get_me()` returns `must_change_password`: the site forces a new password after a temporary one. Commissioner tools `link_account()` / `reset_password()` are granted to no role: SQL editor only.
+- **Supabase grants new functions to anon/authenticated by default.** Every migration ends by revoking and re-granting exactly what each role needs; CI's stand-in (`00_supabase_roles.sql`) copies the default so a forgotten revoke fails the tests.
 - Secrets (API key, Supabase service key) live in GitHub Actions secrets, never in the repo.
 - Verify balldontlie's game object includes a usable tip-off datetime before building lock logic.
 - Verify how balldontlie flags preseason and NBA Cup Final games so they can be excluded (and whether preseason games are returned at all on the free tier — affects the test plan).
 - **GitHub Actions cron:** runs in UTC and starts late; on-the-hour schedules ran 4–8 hours late in practice (Sep 2026), so schedules use odd minutes. Scheduled workflows are disabled after 60 days without repo activity; the daily job re-enables them via the API. Proven Dec 8 2026: all scheduled workflows still active and running 63 days after the last commit to main (Oct 6). Delays grew to 11–14 hours by December.
-- **Failure alerts:** the `Failure alert` workflow (workflow_run) watches Daily scores, Weekly slate, Live scores and Weekly backup, and opens/comments on an issue @mentioning danigle via `.github/scripts/report-failure.sh`. It runs separately because GitHub sometimes can't start a job at all ("job was not acquired by Runner", Oct 5 2026), and an in-job alert step can't fire then.
+- **Failure alerts:** the `Failure alert` workflow (workflow_run) watches Daily scores, Weekly slate, Live scores, Weekly backup and Deploy site, and opens/comments on an issue @mentioning danigle via `.github/scripts/report-failure.sh`. It runs separately because GitHub sometimes can't start a job at all ("job was not acquired by Runner", Oct 5 2026), and an in-job alert step can't fire then.
 - **Monday slate retries:** Weekly slate runs Mon 08:37, 10:37, 13:37, 19:37 and Tue 13:37 UTC (Dec 2026: starts ran up to ~21 h late); generation is idempotent (an existing slate means success, nothing to do), so retries are safe.
 - **Runner pinned to `ubuntu-24.04`:** `ubuntu-latest` moves to Ubuntu 26 starting Oct 19 2026 (launch day). Upgrade deliberately, off-peak.
 - **Live scores:** `live_scores.py` runs every 30 min Thu–Mon UTC, refreshes only dates with games in their live window, and makes no API calls otherwise. Its own concurrency group, so it never bumps the daily/Monday jobs.
 - **Backups:** weekly to the public `backups` branch via `jobs/backup.py`: no tokens, only picks for games that have tipped off, no test data. Restore steps are in the README.
 - **Database tests:** `supabase/tests/security_test.sql` runs in CI after the migrations. Any change to migrations must keep it passing; add a case for any new rule.
-- **Umami analytics:** the tag must keep `data-exclude-search="true"`, or player tokens (`?t=…`) end up in Umami's recorded URLs and referrers. `data-domains` limits tracking to `nba-pickem.dackie.com`. It's the one third-party script on the site, an explicit exception to "no JS libraries".
+- **Umami analytics:** the tag must keep `data-exclude-search="true"` and `data-exclude-hash="true"`, or tokens in URLs (old `?t=…` links, auth codes) end up in Umami's recorded URLs and referrers. `data-domains` limits tracking to `nba-pickem.dackie.com`.
+- **Third-party scripts:** only Umami's tag and supabase-js (vendored and version-pinned in `site/vendor/`, MIT license alongside). Upgrade supabase-js deliberately: replace the file, update the three `<script>` tags, re-run the accounts checks.
 - **GitHub Pages (free)** requires a public repo — only the Supabase anon key may appear in front-end code.
 
 ## Data Model (see `supabase/migrations/`)
@@ -116,10 +119,11 @@ Daniel can add his own rules and favoritism. Preferences live in a versioned con
   - status: scheduled | in_progress | final | postponed; game_type: regular | preseason | postseason | cup_final
 - `weeks` (season, week_num, start_date, end_date, slate_generated_at, slate_inputs jsonb, is_test)
 - `slate_games` (week_id, game_id)
-- `players` (display_name, access_token) — never readable by anon
+- `players` (display_name, user_id → auth.users, must_change_password, access_token [unused after the cutover]) — readable by no API role
 - `picks` (player_id, game_id, picked_team_id, created_at, updated_at) — PK(player_id, game_id); never readable by anon
 - views: `players_public`, `team_records`, `pick_results` (internal), `weekly_standings`, `season_standings`
-- functions (the only way the site touches picks): `get_me`, `submit_pick`, `get_my_picks`, `get_week_picks`
+- functions (the only way the site touches picks): `get_me()`, `submit_pick(game_id, team_id)`, `get_my_picks(week_id)`, `get_week_picks(week_id)`, `password_changed()`; internal: `save_pick`, `current_player_id`; commissioner (SQL editor): `link_account`, `reset_password`
+- migrations: 001–004 V1; 005 accounts (alongside private links); 006 cutover (drops the link functions; everything members only)
 - Test data: season 0, negative game ids, is_test = true (`jobs/fake_week.py wipe` removes it)
 
 ## Build Order
@@ -134,10 +138,10 @@ Daniel can add his own rules and favoritism. Preferences live in a versioned con
 ## Post-V1 Roadmap (decided Dec 2026)
 Accounts now (mid-season, decided Dec 22); multiple leagues in the offseason (mid-April on).
 
-1. **Accounts** (in progress, ~3–5 sessions). Decisions:
+1. **Accounts** (built Dec 22; cutover pending: README → Accounts). Decisions:
    - **Email + password** via Supabase Auth. No Google/Discord, no passkeys for now (passkeys are experimental in Supabase; maybe later as an optional add-on, with password as fallback).
    - **Invite only:** public sign-up is off in Supabase; Daniel creates each account with a temporary password. On first sign-in (and after a reset) the player must set their own password (8+ characters).
-   - **Resets:** players text Daniel; he sets a new temporary password with a local script (never in GitHub Actions, whose logs are public). No email service needed yet; adding one (e.g. Resend) later turns on self-serve "Forgot password?".
+   - **Resets:** players text Daniel; he runs `reset_password()` in the Supabase SQL editor (never in GitHub Actions, whose logs are public). No email service needed yet; adding one (e.g. Resend) later turns on self-serve "Forgot password?".
    - **Existing players** are matched to accounts by the email Daniel enters, so picks and standings carry over.
    - **Accounts only after a Monday cutover:** private `?t=` links stop working; old links show "Private links have been retired. Sign in…".
    - **Members only:** My Picks, Weekly Picks and Standings all require sign-in.
