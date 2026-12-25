@@ -96,7 +96,7 @@ Daniel can add his own rules and favoritism. Preferences live in a versioned con
 - **Supabase free tier:** pauses after ~7 days of inactivity. The daily results job keeps it awake in-season.
 - **Pick locks MUST be enforced in the database**, never only in the UI. The rules live in one internal `SECURITY DEFINER` function, `save_pick()`: `now() < tipoff_utc`, status still scheduled, the game is in a slate, and the team plays in that game. `submit_pick(game_id, team_id)` finds the signed-in player via `auth.uid()` and calls it. No direct INSERT/UPDATE on `picks` for anon or authenticated.
 - **Never expose `access_token`, account ids or emails.** Nobody but the owner reads `players` or `auth.users`; the site uses `players_public` (id + name only).
-- **Hidden picks must be enforced in the database too** — anon reads picks only through a view/function that filters to locked games (plus the caller's own picks via their token).
+- **Hidden picks must be enforced in the database too**: players read others' picks only through `get_week_picks()`, which returns locked games only, plus their own picks via `get_my_picks()`.
 - **Accounts (Supabase Auth, email + password)**, invite only, members only (Dec 2026; replaced private links). Sign-in and sessions use supabase-js; data requests stay plain `fetch()` with the session's access token. `get_me()` returns `must_change_password`: the site forces a new password after a temporary one. Commissioner tools `link_account()` / `reset_password()` are granted to no role: SQL editor only.
 - **Supabase grants new functions to anon/authenticated by default.** Every migration ends by revoking and re-granting exactly what each role needs; CI's stand-in (`00_supabase_roles.sql`) copies the default so a forgotten revoke fails the tests.
 - Secrets (API key, Supabase service key) live in GitHub Actions secrets, never in the repo.
@@ -141,7 +141,7 @@ Accounts now (mid-season, decided Dec 22); multiple leagues in the offseason (mi
 1. **Accounts** (built Dec 22; cutover pending: README → Accounts). Decisions:
    - **Email + password** via Supabase Auth. No Google/Discord, no passkeys for now (passkeys are experimental in Supabase; maybe later as an optional add-on, with password as fallback).
    - **Invite only:** public sign-up is off in Supabase; Daniel creates each account with a temporary password. On first sign-in (and after a reset) the player must set their own password (8+ characters).
-   - **Resets:** players text Daniel; he sets a new temporary password with a local script (never in GitHub Actions, whose logs are public). No email service needed yet; adding one (e.g. Resend) later turns on self-serve "Forgot password?".
+   - **Resets:** players text Daniel; he runs `reset_password()` in the Supabase SQL editor (never in GitHub Actions, whose logs are public). No email service needed yet; adding one (e.g. Resend) later turns on self-serve "Forgot password?".
    - **Existing players** are matched to accounts by the email Daniel enters, so picks and standings carry over.
    - **Accounts only after a Monday cutover:** private `?t=` links stop working; old links show "Private links have been retired. Sign in…".
    - **Members only:** My Picks, Weekly Picks and Standings all require sign-in.
