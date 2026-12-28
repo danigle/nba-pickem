@@ -47,7 +47,7 @@
         const width = lead > 0 ? Math.round((r.points / lead) * 100) : 0;  // bar vs. the leader
         const back = r.points === lead ? "—" : `−${lead - r.points}`;
         return `<tr class="standing${r.rank === 1 && lead > 0 ? " leader" : ""}" style="--w:${width}%">
-                  <td class="num">${r.rank}</td><td>${esc(r.display_name)}</td>
+                  <td class="num">${r.rank}</td><td><span class="player-name">${esc(r.display_name)}</span></td>
                   <td class="num">${r.points}</td><td class="num back">${back}</td></tr>`;
       }).join("");
       return `<table><thead><tr><th class="num">#</th><th>Player</th><th class="num">Pts</th><th class="num">Back</th></tr></thead>

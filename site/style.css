@@ -68,7 +68,7 @@ header > * { max-width: 608px; margin-left: auto; margin-right: auto; }
 .head-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .head-row h1 { margin-bottom: 8px; }
 
-.account { position: relative; flex: none; }
+.account { position: relative; flex: 0 1 auto; max-width: 50%; }  /* a long player name wraps */
 .account-btn {
   font: inherit;
   font-size: 0.9rem;
@@ -77,6 +77,8 @@ header > * { max-width: 608px; margin-left: auto; margin-right: auto; }
   background: none;
   border: 0;
   color: var(--accent);
+  text-align: right;
+  overflow-wrap: anywhere;
   cursor: pointer;
 }
 .account-btn:focus-visible, .menu-list button:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
@@ -265,6 +267,9 @@ th, td { padding: 10px 8px; text-align: left; border-bottom: 1px solid var(--lin
 th { font-size: 0.78rem; color: var(--muted); font-weight: 600; }
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 td small { color: var(--muted); font-size: 0.75rem; }
+
+/* Players pick their own names: a very wide one wraps, so it can't push the numbers off a phone. */
+.player-name { display: block; width: max-content; max-width: 10.5rem; white-space: normal; overflow-wrap: anywhere; }
 
 /* Weekly Picks: players are rows, games are columns. Name + Pts stay pinned while games scroll.
    The name column fits the longest name; picks.html measures it into --name-w so Pts pins right after it. */

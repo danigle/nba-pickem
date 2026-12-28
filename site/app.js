@@ -51,7 +51,7 @@ async function startPage(main) {
     return null;
   }
   if (league) showLeagueName(league.name);
-  showAccountMenu(me ? me.display_name : data.session.user.email, league?.is_commissioner);
+  showAccountMenu(me, data.session.user.email, league?.is_commissioner);
   if (!me) {
     showNotice(main, "This account isn't set up for the league yet. Text Daniel.", true);
     return null;
@@ -184,15 +184,66 @@ async function showPasswordForm(main, required) {
   });
 }
 
-function showAccountMenu(label, isCommissioner) {
+// "Change name" from the account menu. The database tidies the name and refuses
+// one that's taken (change_name).
+function showNameForm(main, me) {
+  document.title = "Change your name · NBA Pick'em";
+  main.innerHTML = `
+    <div id="form-error" role="alert"></div>
+    <div id="form-status" role="status"></div>
+    <form class="card" id="setname" novalidate>
+      <h2>Change your name</h2>
+      <label for="display-name">Name</label>
+      <input id="display-name" name="displayName" type="text" maxlength="20" autocomplete="nickname"
+             spellcheck="false" value="${esc(me.display_name)}" aria-describedby="display-name-hint">
+      <p class="hint" id="display-name-hint">Up to 20 characters. Everyone sees it in the standings and picks,
+        past weeks included. Your picks and points stay with you.</p>
+      <button class="btn" type="submit">Save name</button>
+      <button class="btn secondary" type="button" id="cancel">Cancel</button>
+    </form>`;
+  const form = main.querySelector("#setname");
+  const button = form.querySelector("button[type=submit]");
+  const cancel = main.querySelector("#cancel");
+  const status = main.querySelector("#form-status");
+  cancel.addEventListener("click", () => location.reload());
+  form.displayName.focus();
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    status.innerHTML = "";
+    const name = form.displayName.value.trim();
+    if (!name) {
+      formError(main, "Enter a name.", form.displayName);
+      return;
+    }
+    clearFormError(main);
+    setBusy(form, "Saving…");
+    try {
+      me.display_name = await rpc("change_name", { p_name: name });
+    } catch (err) {
+      setBusy(form, null);
+      formError(main, `<strong>Name NOT saved:</strong> ${esc(err.message)}`, form.displayName);
+      return;
+    }
+    setBusy(form, null);
+    button.focus();  // disabling it while saving dropped keyboard focus
+    form.displayName.value = me.display_name;
+    document.getElementById("account-name").textContent = me.display_name;
+    cancel.textContent = "Done";
+    showNotice(status, `<strong>✓ Name saved.</strong> You're now ${esc(me.display_name)}.`);
+  });
+}
+
+// me: the player, or undefined if this account isn't one (then the email shows).
+function showAccountMenu(me, email, isCommissioner) {
   const box = document.getElementById("account");
   if (!box) return;
   box.innerHTML = `
     <button type="button" class="account-btn" aria-expanded="false" aria-controls="account-menu">
-      <span class="sr-only">Account menu: </span>${esc(label)} <span aria-hidden="true">▾</span>
+      <span class="sr-only">Account menu: </span><span id="account-name">${esc(me ? me.display_name : email)}</span> <span aria-hidden="true">▾</span>
     </button>
     <div class="menu-list" id="account-menu" hidden>
       ${isCommissioner ? `<button type="button" data-action="settings">League settings</button>` : ""}
+      ${me ? `<button type="button" data-action="name">Change name</button>` : ""}
       <button type="button" data-action="password">Change password</button>
       <button type="button" data-action="signout">Sign out</button>
     </div>`;
@@ -228,6 +279,9 @@ function showAccountMenu(label, isCommissioner) {
       location.href = "index.html";
     } else if (action === "settings") {
       location.href = "settings.html";
+    } else if (action === "name") {
+      setOpen(false);
+      showNameForm(document.querySelector("main"), me);
     } else if (action === "password") {
       setOpen(false);
       showPasswordForm(document.querySelector("main"), false);

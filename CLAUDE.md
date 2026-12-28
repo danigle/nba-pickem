@@ -42,6 +42,7 @@ See README.md for the full setup steps.
 - **Postponed/cancelled games:** voided — no point, no penalty
 - **Reminders:** manual (group text) for V1
 - **Onboarding:** invite only. Daniel creates each account (Supabase Auth → Add user), links it with `link_account()` and texts the player the site address + a temporary password; they set their own on first sign-in. Resets: `reset_password()`. (Before the accounts cutover: private `?t=` links.)
+- **Names:** players change their own display name (account menu → Change name): up to 20 characters, unique regardless of capitalization, no invisible characters. The rules live in `change_name()` and the `players_name_any_case` index. No separate team name.
 - **Late joiners:** allowed; they start at 0 points.
 - **Budget:** $0 (free tiers only)
 
@@ -51,7 +52,7 @@ See README.md for the full setup steps.
 - **Results:** correct = green fill + **✓**, wrong = rose fill + **✗**, dark text on both. Never color alone.
 - **Background:** subtle hexagon pattern (stroke `rgba(147,160,184,0.08)`) behind cards only.
 - **Standings:** points bar sized to the leader, leader stripe + bold, "Back" column (points behind the leader). Season and weekly tables.
-- **Weekly Picks:** players are rows (league can grow to 10–12+), games are columns (≤10). Player name + weekly Pts are pinned; games scroll sideways on phones. Rows sorted by the week's points, then name. Names are never truncated: the name column fits the longest name. Game headers are compact (small matchup + score/time).
+- **Weekly Picks:** players are rows (league can grow to 10–12+), games are columns (≤10). Player name + weekly Pts are pinned; games scroll sideways on phones. Rows sorted by the week's points, then name. Names are never truncated: the name column fits the longest name, up to 10.5rem, then the name wraps. Game headers are compact (small matchup + score/time).
 - **Accessibility (ADA, standing rule):** the site must meet **WCAG 2.2 AA**. Every change is checked before shipping:
   - every text/background pair meets 4.5:1 (3:1 for large text and UI borders); never color alone
   - everything works by keyboard with a visible focus outline; scrollable tables are focusable regions
@@ -125,8 +126,8 @@ Daniel can add his own rules and favoritism. Preferences live in a versioned con
 - `players` (display_name, user_id → auth.users, must_change_password, access_token [unused after the cutover]) — readable by no API role
 - `picks` (player_id, game_id, picked_team_id, created_at, updated_at) — PK(player_id, game_id); never readable by anon
 - views: `players_public`, `team_records`, `pick_results` (internal), `weekly_standings`, `season_standings`
-- functions (the only way the site touches picks): `get_me()`, `submit_pick(game_id, team_id)`, `get_my_picks(week_id)`, `get_week_picks(week_id)`, `password_changed()`; internal: `save_pick`, `current_player_id`; commissioner (SQL editor): `link_account`, `reset_password`
-- migrations: 001–004 V1; 005 accounts (alongside private links); 006 cutover (drops the link functions; everything members only); 007 `reset_password()` also ends the player's sessions; 008 `leagues` + League settings page
+- functions (the only way the site touches picks): `get_me()`, `submit_pick(game_id, team_id)`, `get_my_picks(week_id)`, `get_week_picks(week_id)`, `password_changed()`, `change_name(name)`; internal: `save_pick`, `current_player_id`; commissioner (SQL editor): `link_account`, `reset_password`
+- migrations: 001–004 V1; 005 accounts (alongside private links); 006 cutover (drops the link functions; everything members only); 007 `reset_password()` also ends the player's sessions; 008 `leagues` + League settings page; 009 `change_name()`
 - Test data: season 0, negative game ids, is_test = true (`jobs/fake_week.py wipe` removes it)
 
 ## Build Order
