@@ -29,5 +29,29 @@ def test_every_backup_read_has_a_fixed_order(monkeypatch, tmp_path):
     monkeypatch.setattr(backup, "Supabase", FakeDb)
     monkeypatch.setattr("sys.argv", ["backup.py", "--out", str(tmp_path)])
     backup.main()
-    assert {t for t, _ in queries} == {"weeks", "games", "players", "leagues", "slate_games", "picks"}
+    assert {t for t, _ in queries} == {"weeks", "games", "players", "leagues", "league_members", "slate_games", "picks"}
     assert [t for t, p in queries if "order" not in p] == []
+
+
+def test_restore_puts_an_older_backup_in_league_1(monkeypatch, tmp_path):
+    # Backups from before leagues were separate have no league_members or league_id.
+    import json
+    import restore
+    old = {"players": [{"id": 1, "display_name": "Daniel", "created_at": "2026-10-01T00:00:00+00:00"}],
+           "leagues": [{"id": 1, "name": "NBA Pick'em"}], "weeks": [{"id": 5, "season": 2026}],
+           "slate_games": [{"week_id": 5, "game_id": 9}], "picks": [{"player_id": 1, "game_id": 9}]}
+    for table, rows in old.items():
+        (tmp_path / f"{table}.json").write_text(json.dumps(rows))
+    saved = {}
+
+    class FakeDb:
+        def upsert(self, table, rows, on_conflict=None):
+            saved[table] = (rows, on_conflict)
+
+    monkeypatch.setattr(restore, "Supabase", FakeDb)
+    monkeypatch.setattr("sys.argv", ["restore.py", "--dir", str(tmp_path)])
+    restore.main()
+    assert saved["league_members"][0] == [
+        {"league_id": 1, "player_id": 1, "joined_at": "2026-10-01T00:00:00+00:00"}]
+    assert saved["weeks"][0][0]["league_id"] == 1
+    assert saved["picks"] == ([{"league_id": 1, "player_id": 1, "game_id": 9}], "league_id,player_id,game_id")

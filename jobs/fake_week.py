@@ -16,7 +16,7 @@ from db import Supabase
 from slate import PT
 
 
-def create(db, n_games, start_in, spacing):
+def create(db, league_id, n_games, start_in, spacing):
     teams = [t["id"] for t in db.select("teams", [("select", "id")])]
     if len(teams) < n_games * 2:
         raise SystemExit("Load teams first: python jobs/ingest_teams.py")
@@ -43,11 +43,13 @@ def create(db, n_games, start_in, spacing):
     db.insert("games", games)
 
     last_week = db.select("weeks", [("select", "week_num"), ("season", "eq.0"),
+                                    ("league_id", f"eq.{league_id}"),
                                     ("order", "week_num.desc"), ("limit", 1)])
     today = datetime.now(PT).date()
     last_tip = max(g["tipoff_utc"] for g in games)
     end = max(today + timedelta(days=6), datetime.fromisoformat(last_tip).astimezone(PT).date())
     week = db.insert("weeks", [{
+        "league_id": league_id,
         "season": 0,
         "week_num": last_week[0]["week_num"] + 1 if last_week else 1,
         "start_date": today.isoformat(),
@@ -87,6 +89,7 @@ def wipe(db):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("action", choices=["create", "finish", "wipe"])
+    parser.add_argument("--league", type=int, default=1, help="league id")
     parser.add_argument("--games", type=int, default=7)
     parser.add_argument("--start-in", type=int, default=60, help="minutes until first tip-off")
     parser.add_argument("--spacing", type=int, default=30, help="minutes between tip-offs")
@@ -94,7 +97,7 @@ def main():
 
     db = Supabase()
     if args.action == "create":
-        create(db, args.games, args.start_in, args.spacing)
+        create(db, args.league, args.games, args.start_in, args.spacing)
     elif args.action == "finish":
         finish(db)
     else:

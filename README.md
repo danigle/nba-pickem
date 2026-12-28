@@ -18,8 +18,8 @@ The project brief and rules are in [`CLAUDE.md`](CLAUDE.md).
 
 ### Supabase (~15 min)
 1. Sign up at supabase.com → **New project**. Free plan; region **West US**; save the database password in your password manager. Leave the Data API enabled.
-2. **SQL Editor → New query:** paste and **Run** each file in `supabase/migrations/`, in order: `001` → `002` → `003` → `004` → `005` → `006` → `007` → `008` → `009`. Each should say "Success. No rows returned." (A live league that predates accounts runs `005` and `006` as part of the [cutover](#cutover-to-accounts-one-time).)
-3. **Check:** Table Editor lists 7 tables, none flagged "RLS disabled". (RLS is switched on by `004`; nothing to toggle by hand.) Security Advisor may flag the views as "Security Definer View". That's intentional: it's how the views show standings without exposing tokens.
+2. **SQL Editor → New query:** paste and **Run** each file in `supabase/migrations/`, in order: `001` → `002` → `003` → `004` → `005` → `006` → `007` → `008` → `009` → `010`. Each should say "Success. No rows returned." (A live league that predates accounts runs `005` and `006` as part of the [cutover](#cutover-to-accounts-one-time).)
+3. **Check:** Table Editor lists 8 tables, none flagged "RLS disabled". (RLS is switched on by `004`; nothing to toggle by hand.) Security Advisor may flag the views as "Security Definer View". That's intentional: it's how the views show standings without exposing tokens.
 4. **Keys:** Project Settings → API Keys. Note the project URL, the **publishable** key (or legacy anon), and the **secret** key (or legacy service_role).
 
 ### GitHub (~10 min)
@@ -98,6 +98,16 @@ after the migrations (or to hand the league over), run this in the SQL editor:
 update leagues set commissioner_id = (select id from players where display_name = 'Daniel') where id = 1;
 ```
 
+## Separate leagues
+
+Since `010`, each league has its own members, weeks, slates and picks. The site still shows one league,
+and there's no way to create another yet. League 1 is the original: it alone uses
+`jobs/slate_prefs.toml` (`house_league_id` in `jobs/league.toml`), and `link_account()` adds new players to it.
+
+- **Standings in the SQL editor:** read `all_weekly_standings`. `weekly_standings` and `season_standings`
+  only show the signed-in player's leagues, so they're empty there.
+- **Keep public sign-up off** until the create-and-join stage is live.
+
 ## Testing with fake games
 
 Actions → **Admin** → `fake-week-create` / `fake-week-finish` / `fake-week-wipe`, or locally:
@@ -123,19 +133,19 @@ python jobs/fake_week.py wipe                                 # delete all test 
 ## Backups
 
 **Weekly backup** (Tuesdays ~3:41 AM PT, or Actions → Weekly backup → Run workflow) commits
-`players.json`, `leagues.json`, `weeks.json`, `slate_games.json` and `picks.json` to the **`backups`** branch.
+`players.json`, `leagues.json`, `league_members.json`, `weeks.json`, `slate_games.json` and `picks.json` to the **`backups`** branch.
 Each week is a commit, so git history holds every version. Backups are public-safe: **no access
 tokens, emails or account ids**, and only picks for games that had already tipped off.
 
 ### Restoring from a backup
-1. Set up a fresh Supabase project and run migrations `001`–`009` (Setup steps 1–3).
+1. Set up a fresh Supabase project and run migrations `001`–`010` (Setup steps 1–3).
 2. Run Admin → `load-data` so the teams and games exist (picks reference them).
 3. Restore (locally, with the three env vars set):
    ```
    git fetch origin backups && git worktree add /tmp/bk origin/backups
    python jobs/restore.py --dir /tmp/bk
    ```
-   It loads players → leagues → weeks → slate_games → picks, keeping ids, then prints three `setval` lines to
+   It loads players → leagues → league_members → weeks → slate_games → picks, keeping ids, then prints three `setval` lines to
    run in the SQL editor so the id counters catch up.
 4. Accounts aren't in the backup (they live in Supabase Auth): **Add a player** for everyone, using
    their existing names so they keep their picks and points.
@@ -152,6 +162,7 @@ tokens, emails or account ids**, and only picks for games that had already tippe
   - `reset_sessions_test.sql`: a password reset signs that player out everywhere
   - `league_test.sql`: only the commissioner can change league settings, within the limits
   - `change_name_test.sql`: players change only their own name, and can't copy someone else's
+  - `separate_leagues_test.sql`: nobody sees or changes anything in a league they aren't in
 
 ```
 pip install -r jobs/requirements-dev.txt

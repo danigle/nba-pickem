@@ -1,4 +1,5 @@
-# Commissioner's thumb on the scale. Teams are balldontlie abbreviations.
+# Commissioner's thumb on the scale, for one league only (house_league_id in
+# league.toml). Teams are balldontlie abbreviations.
 # Any change here applies to the NEXT slate generated; past slates keep a
 # snapshot of the prefs they used (weeks.slate_inputs).
 
