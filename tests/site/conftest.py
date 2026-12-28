@@ -53,6 +53,7 @@ class FakeSupabase:
         ]
         tipoff = (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()
         self.games = [self.game(10, SAC, BOS, tipoff), self.game(11, LAL, DEN, tipoff)]
+        self.league = {"league_id": 1, "name": "NBA Pick'em", "slate_size": 7, "is_commissioner": False}
         self.picks = {}
         self.saves = []       # submit_pick calls the "database" accepted, in order
         self.failing = set()
@@ -98,11 +99,15 @@ class FakeSupabase:
             game_id = json.loads(route.request.post_data)["p_game_id"]
             self.picks[game_id] = int(key)
             self.saves.append((game_id, int(key)))
+        if resource == "update_league":
+            args = json.loads(route.request.post_data)
+            self.league |= {"name": args["p_name"], "slate_size": args["p_slate_size"]}
         # Weeks are recognizable: standings name the week, and Daniel's Weekly Picks
         # points are 1 in week 1, 2 in week 2 and 0 in week 3.
         correct = {"1": self.games[:1], "2": self.games[:2]}.get(key, [])
         data = {
             "get_me": [{"display_name": "Daniel", "must_change_password": False}],
+            "get_league": [self.league],
             "teams": TEAMS,
             "weeks": self.weeks,
             "players_public": [{"id": 1, "display_name": "Daniel"}],

@@ -43,14 +43,15 @@ async function startPage(main) {
     showSignIn(main, oldLink);
     return null;
   }
-  let me;
+  let me, league;
   try {
-    [me] = await rpc("get_me", {});
+    [[me], league] = await Promise.all([rpc("get_me", {}), loadLeague()]);
   } catch (e) {
     showNotice(main, `Couldn't load your account: ${esc(e.message)}`, true);
     return null;
   }
-  showAccountMenu(me ? me.display_name : data.session.user.email);
+  if (league) showLeagueName(league.name);
+  showAccountMenu(me ? me.display_name : data.session.user.email, league?.is_commissioner);
   if (!me) {
     showNotice(main, "This account isn't set up for the league yet. Text Daniel.", true);
     return null;
@@ -59,7 +60,22 @@ async function startPage(main) {
     showPasswordForm(main, true);
     return null;
   }
-  return me;
+  return { ...me, league };
+}
+
+// The player's league: name, slate_size, is_commissioner. Null if it can't load:
+// picks and standings don't depend on it, so the page carries on without it.
+async function loadLeague() {
+  try {
+    const [league] = await rpc("get_league", {});
+    return league || null;
+  } catch {
+    return null;
+  }
+}
+
+function showLeagueName(name) {
+  document.querySelector("header h1").textContent = `🏀 ${name}`;
 }
 
 // Private links (?t=…) were retired at the cutover. Drop any old token from the
@@ -168,7 +184,7 @@ async function showPasswordForm(main, required) {
   });
 }
 
-function showAccountMenu(label) {
+function showAccountMenu(label, isCommissioner) {
   const box = document.getElementById("account");
   if (!box) return;
   box.innerHTML = `
@@ -176,6 +192,7 @@ function showAccountMenu(label) {
       <span class="sr-only">Account menu: </span>${esc(label)} <span aria-hidden="true">▾</span>
     </button>
     <div class="menu-list" id="account-menu" hidden>
+      ${isCommissioner ? `<button type="button" data-action="settings">League settings</button>` : ""}
       <button type="button" data-action="password">Change password</button>
       <button type="button" data-action="signout">Sign out</button>
     </div>`;
@@ -209,6 +226,8 @@ function showAccountMenu(label) {
     if (action === "signout") {
       await sb.auth.signOut({ scope: "local" });  // this device only
       location.href = "index.html";
+    } else if (action === "settings") {
+      location.href = "settings.html";
     } else if (action === "password") {
       setOpen(false);
       showPasswordForm(document.querySelector("main"), false);
@@ -219,12 +238,17 @@ function showAccountMenu(label) {
 // Show a form error (announced by screen readers via role="alert") and move
 // focus to the field to fix.
 function formError(main, html, field) {
+  clearFormError(main);
   showNotice(main.querySelector("#form-error"), html, true);
-  main.querySelectorAll("input").forEach((i) => i.removeAttribute("aria-invalid"));
   if (field) {
     field.setAttribute("aria-invalid", "true");
     field.focus();
   }
+}
+
+function clearFormError(main) {
+  main.querySelector("#form-error").innerHTML = "";
+  main.querySelectorAll("input").forEach((i) => i.removeAttribute("aria-invalid"));
 }
 
 // Disable the form while it's working (label = button text), or restore it (null).

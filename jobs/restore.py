@@ -17,6 +17,7 @@ from db import Supabase
 
 ORDER = [  # parents before children
     ("players", "id", lambda r: {"id": r["id"], "display_name": r["display_name"]}),
+    ("leagues", "id", lambda r: r),
     ("weeks", "id", lambda r: r),
     ("slate_games", "week_id,game_id", lambda r: r),
     ("picks", "player_id,game_id", lambda r: r),
@@ -35,6 +36,7 @@ def main():
         print(f"{table}: restored {len(rows)} rows")
     print("\nNow run in the Supabase SQL editor so new players/weeks get fresh ids:\n"
           "  select setval('players_id_seq', (select coalesce(max(id), 1) from players));\n"
+          "  select setval('leagues_id_seq', (select coalesce(max(id), 1) from leagues));\n"
           "  select setval('weeks_id_seq', (select coalesce(max(id), 1) from weeks));")
 
 

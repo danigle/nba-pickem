@@ -37,6 +37,7 @@ class MemoryDb:
     def __init__(self):
         self.week = None
         self.slate = []
+        self.slate_size = 7
         self.fail_on = None
         self.teams = [{"id": i, "abbreviation": a} for i, a in enumerate(TEAMS, start=1)]
         self.games = [
@@ -54,6 +55,7 @@ class MemoryDb:
         return {
             "weeks": [self.week] if self.week else [],
             "teams": self.teams,
+            "leagues": [{"slate_size": self.slate_size}] if self.slate_size else [],
             "team_records": [{"team_id": t["id"], "wins": t["id"], "losses": 10} for t in self.teams],
             "games": self.games,
             "slate_games": self.slate,
@@ -103,3 +105,29 @@ def test_retry_repairs_a_slate_whose_save_failed(monkeypatch, fail_on, args):
     run(monkeypatch, db)  # the scheduled retry never uses --force
     assert len(db.slate) == 7
     assert db.week["slate_generated_at"]
+
+
+@pytest.mark.parametrize("size", [1, 5, 10])
+def test_slate_uses_the_leagues_games_per_week(monkeypatch, size):
+    db = MemoryDb()
+    db.slate_size = size
+    run(monkeypatch, db)
+    assert len(db.slate) == size
+    assert db.week["slate_inputs"]["slate_size"] == size
+
+
+def test_changing_games_per_week_leaves_an_existing_slate_alone(monkeypatch):
+    db = MemoryDb()
+    run(monkeypatch, db)
+    before = list(db.slate)
+    db.slate_size = 3
+    run(monkeypatch, db)
+    assert db.slate == before
+
+
+def test_missing_league_settings_fail_loudly(monkeypatch):
+    db = MemoryDb()
+    db.slate_size = None
+    with pytest.raises(SystemExit, match="008_league_settings"):
+        run(monkeypatch, db)
+    assert not db.week

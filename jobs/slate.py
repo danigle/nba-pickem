@@ -10,7 +10,6 @@ from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 PT = ZoneInfo("America/Los_Angeles")
-SLATE_SIZE = 7
 FILL_ATTEMPTS = 200
 
 
@@ -100,7 +99,7 @@ def top_teams(ranking, prefs):
 
 # ---------- Slate ----------
 
-def pick_slate(pool, ranking, prefs, seed, size=SLATE_SIZE):
+def pick_slate(pool, ranking, prefs, seed, size=7):
     """Choose up to `size` games. Returns (games sorted by tip-off, notes)."""
     pool = sorted(pool, key=lambda g: g.id)  # stable order → reproducible
     rng = random.Random(seed)

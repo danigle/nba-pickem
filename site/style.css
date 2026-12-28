@@ -57,6 +57,8 @@ header h1 {
   font-size: 1.45rem;
   text-transform: uppercase;
   letter-spacing: 0.02em;
+  min-width: 0;
+  overflow-wrap: anywhere;  /* a long league name wraps instead of pushing the menu off screen */
 }
 
 /* Line the header up with the centered page content on wide screens. */
@@ -143,6 +145,7 @@ h2 {
   border-radius: 8px;
   padding: 12px 14px;
   margin-bottom: 16px;
+  overflow-wrap: anywhere;
 }
 
 .notice.error { border-left-color: var(--bad); }
@@ -151,7 +154,7 @@ h2 {
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px 16px; }
 .card h2 { margin-top: 0; }
 .card label { display: block; font-size: 0.85rem; font-weight: 600; color: var(--muted); margin: 12px 0 6px; }
-.card input {
+.card input, .card select {
   width: 100%;
   font: inherit;
   padding: 12px;
@@ -160,7 +163,8 @@ h2 {
   background: var(--bg);
   color: var(--text);
 }
-.card input:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+.card select { margin-bottom: 0; }
+.card input:focus-visible, .card select:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
 .card input[aria-invalid="true"] { border-color: var(--bad); }
 .hint { font-size: 0.8rem; color: var(--muted); margin: 6px 0 0; }
 .help { font-size: 0.85rem; color: var(--muted); margin: 14px 0 0; text-align: center; }

@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#141b2d">
+  <title>League settings · NBA Pick'em</title>
+  <link rel="stylesheet" href="style.css">
+  <!-- Umami analytics. data-exclude-search and data-exclude-hash keep tokens in
+       URLs (old ?t= links, sign-in codes) out of recorded URLs and referrers; never remove them. -->
+  <script defer src="https://cloud.umami.is/script.js" data-website-id="4d8ccc58-86e2-4606-b4e5-d0b2fccf5b35" data-domains="nba-pickem.dackie.com" data-exclude-search="true" data-exclude-hash="true"></script>
+</head>
+<body>
+  <header>
+    <div class="head-row">
+      <h1>🏀 NBA Pick'em</h1>
+      <div class="account" id="account"></div>
+    </div>
+    <nav>
+      <a href="index.html">My Picks</a>
+      <a href="picks.html">Weekly Picks</a>
+      <a href="standings.html">Standings</a>
+    </nav>
+  </header>
+  <main></main>
+
+  <script src="config.js"></script>
+  <script src="vendor/supabase-js-2.120.0.js"></script>
+  <script src="app.js"></script>
+  <script>
+    // The commissioner's page. The database decides who can save (update_league);
+    // hiding the form from everyone else is only a courtesy.
+    const main = document.querySelector("main");
+
+    async function init() {
+      const me = await startPage(main);
+      if (!me) return;
+      if (!me.league) {
+        showNotice(main, "Couldn't load the league settings. Reload the page to try again.", true);
+        return;
+      }
+      if (!me.league.is_commissioner) {
+        showNotice(main, "Only the commissioner can change league settings.");
+        return;
+      }
+      let latest;
+      try {
+        [latest] = await api("weeks?select=week_num,start_date,end_date,slate_generated_at" +
+          "&is_test=eq.false&order=start_date.desc&limit=1");
+      } catch (e) {
+        showNotice(main, `Couldn't load the league settings: ${esc(e.message)}`, true);
+        return;
+      }
+      showForm(me.league, latest);
+    }
+
+    // When a new games-per-week number starts to count.
+    function startsNote(latest) {
+      const today = todayPT();
+      const thisWeekIsSet = latest?.slate_generated_at && latest.start_date <= today && today <= latest.end_date;
+      if (!thisWeekIsSet) return "A change applies to the next slate that's picked. Slates already posted don't change.";
+      const monday = new Date(`${latest.end_date}T12:00:00`);
+      monday.setDate(monday.getDate() + 1);
+      const day = monday.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+      return `Week ${latest.week_num}'s games are already set. A change starts with Week ${latest.week_num + 1}, picked Monday, ${day}.`;
+    }
+
+    function showForm(league, latest) {
+      const sizes = Array.from({ length: 10 }, (_, i) => i + 1);
+      main.innerHTML = `
+        <div id="form-error" role="alert"></div>
+        <div id="form-status" role="status"></div>
+        <form class="card" id="league" novalidate>
+          <h2>League settings</h2>
+          <label for="league-name">League name</label>
+          <input id="league-name" name="leagueName" type="text" maxlength="40" autocomplete="off"
+                 value="${esc(league.name)}" aria-describedby="name-hint">
+          <p class="hint" id="name-hint">Up to 40 characters. Players see it at the top of every page.</p>
+          <label for="slate-size">Games per week</label>
+          <select id="slate-size" name="slateSize" aria-describedby="size-hint">
+            ${sizes.map((n) => `<option${n === league.slate_size ? " selected" : ""}>${n}</option>`).join("")}
+          </select>
+          <p class="hint" id="size-hint">${esc(startsNote(latest))} Light weeks can have fewer.</p>
+          <button class="btn" type="submit">Save settings</button>
+        </form>`;
+      const form = main.querySelector("#league");
+      const button = form.querySelector("button[type=submit]");
+      const status = main.querySelector("#form-status");
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        status.innerHTML = "";
+        const name = form.leagueName.value.trim();
+        const size = Number(form.slateSize.value);
+        if (!name) {
+          formError(main, "Enter a league name.", form.leagueName);
+          return;
+        }
+        clearFormError(main);
+        setBusy(form, "Saving…");
+        try {
+          await rpc("update_league", { p_league_id: league.league_id, p_name: name, p_slate_size: size });
+        } catch (err) {
+          formError(main, `<strong>Settings NOT saved:</strong> ${esc(err.message)}`);
+          return;
+        } finally {
+          setBusy(form, null);
+          button.focus();  // disabling it while saving dropped keyboard focus
+        }
+        form.leagueName.value = name;
+        showLeagueName(name);
+        showNotice(status, `<strong>✓ Settings saved.</strong> ${esc(name)}, ${size} game${size === 1 ? "" : "s"} per week.`);
+      });
+    }
+
+    init();
+  </script>
+</body>
+</html>

@@ -1,5 +1,5 @@
-"""Export the data that can't be rebuilt from balldontlie: players, weeks,
-slates, and picks. Writes one JSON file per table.
+"""Export the data that can't be rebuilt from balldontlie: players, league
+settings, weeks, slates, and picks. Writes one JSON file per table.
 
 PUBLIC-SAFE ON PURPOSE (the backups branch is public): no access tokens, and
 only picks for games that have tipped off, which the site already shows.
@@ -39,6 +39,7 @@ def main():
     games = db.select("games", [("select", "id,tipoff_utc,is_test"), ("order", "id")])
     tables = {
         "players": db.select("players", [("select", "id,display_name,created_at"), ("order", "id")]),
+        "leagues": db.select("leagues", [("order", "id")]),
         "weeks": weeks,
         "slate_games": [s for s in db.select("slate_games", [("order", "week_id,game_id")])
                         if s["week_id"] in week_ids],

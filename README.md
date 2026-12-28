@@ -1,6 +1,6 @@
 # NBA Pick'em
 
-A $0 pick'em league for friends. Each week there are 7 Thu–Sun regular-season games, picked straight up, 1 point each.
+A $0 pick'em league for friends. Each week there are 7 (by default) Thu–Sun regular-season games, picked straight up, 1 point each.
 The project brief and rules are in [`CLAUDE.md`](CLAUDE.md).
 
 ## Layout
@@ -11,15 +11,15 @@ The project brief and rules are in [`CLAUDE.md`](CLAUDE.md).
 | `jobs/` | Python jobs: load teams and games, generate slates, add players, fake test weeks |
 | `jobs/league.toml` | Season settings (season, week 1 Monday, site URL, Cup Final ids) |
 | `jobs/slate_prefs.toml` | Commissioner preferences (Kings 2.0, Lakers 0, …) |
-| `site/` | Static website: My Picks, Weekly Picks, Standings |
+| `site/` | Static website: My Picks, Weekly Picks, Standings, League settings |
 | `.github/workflows/` | Daily scores, Monday slate, Pages deploy, tests |
 
 ## Setup (one time)
 
 ### Supabase (~15 min)
 1. Sign up at supabase.com → **New project**. Free plan; region **West US**; save the database password in your password manager. Leave the Data API enabled.
-2. **SQL Editor → New query:** paste and **Run** each file in `supabase/migrations/`, in order: `001` → `002` → `003` → `004` → `005` → `006` → `007`. Each should say "Success. No rows returned." (A live league that predates accounts runs `005` and `006` as part of the [cutover](#cutover-to-accounts-one-time).)
-3. **Check:** Table Editor lists 6 tables, none flagged "RLS disabled". (RLS is switched on by `004`; nothing to toggle by hand.) Security Advisor may flag the views as "Security Definer View". That's intentional: it's how the views show standings without exposing tokens.
+2. **SQL Editor → New query:** paste and **Run** each file in `supabase/migrations/`, in order: `001` → `002` → `003` → `004` → `005` → `006` → `007` → `008`. Each should say "Success. No rows returned." (A live league that predates accounts runs `005` and `006` as part of the [cutover](#cutover-to-accounts-one-time).)
+3. **Check:** Table Editor lists 7 tables, none flagged "RLS disabled". (RLS is switched on by `004`; nothing to toggle by hand.) Security Advisor may flag the views as "Security Definer View". That's intentional: it's how the views show standings without exposing tokens.
 4. **Keys:** Project Settings → API Keys. Note the project URL, the **publishable** key (or legacy anon), and the **secret** key (or legacy service_role).
 
 ### GitHub (~10 min)
@@ -77,6 +77,19 @@ Do it on a **Monday or Tuesday**, when no picks lock.
 6. Text each player the site address and their temporary password. Old links show "Private links have
    been retired. Sign in…".
 
+## League settings
+
+The commissioner sets the **league name** and **games per week** (1–10) on the site: account menu →
+**League settings**. Nobody else sees the page, and the database refuses anyone else's changes.
+A new number of games applies to the next slate generated; a posted slate never changes.
+Team preferences stay in `jobs/slate_prefs.toml`.
+
+`008` makes the player named Daniel the commissioner. In a new database, where players are added
+after the migrations (or to hand the league over), run this in the SQL editor:
+```sql
+update leagues set commissioner_id = (select id from players where display_name = 'Daniel') where id = 1;
+```
+
 ## Testing with fake games
 
 Actions → **Admin** → `fake-week-create` / `fake-week-finish` / `fake-week-wipe`, or locally:
@@ -102,19 +115,19 @@ python jobs/fake_week.py wipe                                 # delete all test 
 ## Backups
 
 **Weekly backup** (Tuesdays ~3:41 AM PT, or Actions → Weekly backup → Run workflow) commits
-`players.json`, `weeks.json`, `slate_games.json` and `picks.json` to the **`backups`** branch.
+`players.json`, `leagues.json`, `weeks.json`, `slate_games.json` and `picks.json` to the **`backups`** branch.
 Each week is a commit, so git history holds every version. Backups are public-safe: **no access
 tokens, emails or account ids**, and only picks for games that had already tipped off.
 
 ### Restoring from a backup
-1. Set up a fresh Supabase project and run migrations `001`–`007` (Setup steps 1–3).
+1. Set up a fresh Supabase project and run migrations `001`–`008` (Setup steps 1–3).
 2. Run Admin → `load-data` so the teams and games exist (picks reference them).
 3. Restore (locally, with the three env vars set):
    ```
    git fetch origin backups && git worktree add /tmp/bk origin/backups
    python jobs/restore.py --dir /tmp/bk
    ```
-   It loads players → weeks → slate_games → picks, keeping ids, then prints two `setval` lines to
+   It loads players → leagues → weeks → slate_games → picks, keeping ids, then prints three `setval` lines to
    run in the SQL editor so the id counters catch up.
 4. Accounts aren't in the backup (they live in Supabase Auth): **Add a player** for everyone, using
    their existing names so they keep their picks and points.
@@ -129,6 +142,7 @@ tokens, emails or account ids**, and only picks for games that had already tippe
     commissioner tools are SQL-editor only
   - `cutover_test.sql`: after the cutover, signed-out visitors see nothing and private links are gone
   - `reset_sessions_test.sql`: a password reset signs that player out everywhere
+  - `league_test.sql`: only the commissioner can change league settings, within the limits
 
 ```
 pip install -r jobs/requirements-dev.txt

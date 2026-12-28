@@ -17,6 +17,14 @@ def iso_z(dt):
     return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def load_slate_size(db):
+    """Games per week, set by the commissioner on the League settings page."""
+    leagues = db.select("leagues", [("select", "slate_size"), ("order", "id"), ("limit", 1)])
+    if not leagues:
+        raise SystemExit("No row in leagues; run supabase/migrations/008_league_settings.sql")
+    return leagues[0]["slate_size"]
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--week", type=int)
@@ -46,6 +54,7 @@ def main():
         print(f"Week {week_num} already has a slate (generated {existing[0]['slate_generated_at']}). "
               "Nothing to do. Use --force to replace it.")
         return
+    slate_size = load_slate_size(db)
     teams = {t["id"]: t["abbreviation"] for t in db.select("teams", [("select", "id,abbreviation")])}
     unknown = prefs.team_names() - set(teams.values())
     if unknown:
@@ -81,7 +90,7 @@ def main():
     ]
 
     seed = f"{season}-{week_num}"
-    chosen, notes = slate.pick_slate(pool, ranking, prefs, seed)
+    chosen, notes = slate.pick_slate(pool, ranking, prefs, seed, slate_size)
 
     week_start = datetime.combine(monday, time(0), slate.PT).astimezone(timezone.utc)  # Mon 00:00 PT
     games_in_week = db.select("games", [
@@ -97,7 +106,7 @@ def main():
         raise SystemExit("Slate NOT saved:\n  " + "\n  ".join(errors))
 
     print(f"Week {week_num} ({monday} – {sunday}) | seed {seed} | records from {records_season}")
-    print(f"Top teams: {sorted(slate.top_teams(ranking, prefs))} | pool: {len(pool)} games")
+    print(f"Top teams: {sorted(slate.top_teams(ranking, prefs))} | pool: {len(pool)} games | games per week: {slate_size}")
     for g in chosen:
         print(f"  {g.tipoff_utc.astimezone(slate.PT):%a %b %d %I:%M %p} PT  {g.away} @ {g.home}")
     for n in notes:
@@ -117,6 +126,7 @@ def main():
         "slate_generated_at": None,
         "slate_inputs": {
             "seed": seed,
+            "slate_size": slate_size,
             "records_season": records_season,
             "ranking": ranking,
             "top_teams": sorted(slate.top_teams(ranking, prefs)),

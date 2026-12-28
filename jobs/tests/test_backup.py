@@ -29,5 +29,5 @@ def test_every_backup_read_has_a_fixed_order(monkeypatch, tmp_path):
     monkeypatch.setattr(backup, "Supabase", FakeDb)
     monkeypatch.setattr("sys.argv", ["backup.py", "--out", str(tmp_path)])
     backup.main()
-    assert {t for t, _ in queries} == {"weeks", "games", "players", "slate_games", "picks"}
+    assert {t for t, _ in queries} == {"weeks", "games", "players", "leagues", "slate_games", "picks"}
     assert [t for t, p in queries if "order" not in p] == []
