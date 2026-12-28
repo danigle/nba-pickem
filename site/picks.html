@@ -25,7 +25,7 @@
   </header>
   <main>
     <p class="subhead">Everyone's picks. Each game's picks appear once it tips off.</p>
-    <div id="message"></div>
+    <div id="message" role="status"></div>
     <select id="week" aria-label="Week" hidden></select>
     <div class="table-wrap" id="grid" tabindex="0" role="region" aria-label="Weekly picks table, scrolls sideways"></div>
   </main>
@@ -63,12 +63,25 @@
       }
     }
 
+    let weekRequest = 0;
     async function showWeek(weekId) {
+      const request = ++weekRequest;
+      const isCurrent = () => request === weekRequest; // false once another week is chosen
       msg.innerHTML = "";
-      const [games, picks] = await Promise.all([
-        loadSlateGames(weekId),
-        rpc("get_week_picks", { p_week_id: weekId }),
-      ]);
+      grid.innerHTML = "<p class='subhead'>Loading…</p>";
+      let games, picks;
+      try {
+        [games, picks] = await Promise.all([
+          loadSlateGames(weekId),
+          rpc("get_week_picks", { p_week_id: weekId }),
+        ]);
+      } catch (e) {
+        if (!isCurrent()) return;
+        grid.innerHTML = "";
+        showNotice(msg, `Couldn't load this week: ${esc(e.message)}. Reload the page to try again.`, true);
+        return;
+      }
+      if (!isCurrent()) return;
       if (!games.length) {
         grid.innerHTML = "";
         showNotice(msg, "No games this week.");

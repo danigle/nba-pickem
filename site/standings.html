@@ -24,11 +24,12 @@
     </nav>
   </header>
   <main>
-    <div id="message"></div>
+    <div id="message" role="status"></div>
     <h2 id="season-title" hidden>Season</h2>
     <div class="table-wrap" id="season" tabindex="0" role="region" aria-labelledby="season-title"></div>
     <h2 id="week-title" hidden>Week</h2>
     <select id="week" aria-label="Week" hidden></select>
+    <div id="week-message" role="status"></div>
     <div class="table-wrap" id="weekly" tabindex="0" role="region" aria-labelledby="week-title"></div>
   </main>
 
@@ -53,9 +54,22 @@
               <tbody>${body}</tbody></table>`;
     }
 
+    let weekRequest = 0;
     async function showWeek(weekId) {
-      const rows = await api(`weekly_standings?select=display_name,points&week_id=eq.${weekId}&order=points.desc,display_name.asc`);
-      document.getElementById("weekly").innerHTML = table(rows);
+      const weekMsg = document.getElementById("week-message");
+      const weekly = document.getElementById("weekly");
+      const request = ++weekRequest;
+      const isCurrent = () => request === weekRequest; // false once another week is chosen
+      weekMsg.innerHTML = "";
+      weekly.innerHTML = "<p class='subhead'>Loading…</p>";
+      try {
+        const rows = await api(`weekly_standings?select=display_name,points&week_id=eq.${weekId}&order=points.desc,display_name.asc`);
+        if (isCurrent()) weekly.innerHTML = table(rows);
+      } catch (e) {
+        if (!isCurrent()) return;
+        weekly.innerHTML = "";
+        showNotice(weekMsg, `Couldn't load this week: ${esc(e.message)}. Reload the page to try again.`, true);
+      }
     }
 
     async function init() {
