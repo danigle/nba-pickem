@@ -99,6 +99,7 @@ Daniel can add his own rules and favoritism. Preferences live in a versioned con
 - **Pick locks MUST be enforced in the database**, never only in the UI. The rules live in one internal `SECURITY DEFINER` function, `save_pick()`: `now() < tipoff_utc`, status still scheduled, the game is in a slate, and the team plays in that game. `submit_pick(game_id, team_id)` finds the signed-in player via `auth.uid()` and calls it. No direct INSERT/UPDATE on `picks` for anon or authenticated.
 - **Never expose `access_token`, account ids or emails.** Nobody but the owner reads `players` or `auth.users`; the site uses `players_public` (id + name only).
 - **Hidden picks must be enforced in the database too**: players read others' picks only through `get_week_picks()`, which returns locked games only, plus their own picks via `get_my_picks()`.
+- **League isolation is enforced in the database** (010): policies, views and functions all filter by `my_league_ids()`. Views run as the owner and skip RLS, so any new view the site reads must filter itself. Keep public sign-up off until stage 3.
 - **Accounts (Supabase Auth, email + password)**, invite only, members only (Dec 2026; replaced private links). Sign-in and sessions use supabase-js; data requests stay plain `fetch()` with the session's access token. `get_me()` returns `must_change_password`: the site forces a new password after a temporary one. Commissioner tools `link_account()` / `reset_password()` are granted to no role: SQL editor only.
 - **Supabase grants new functions to anon/authenticated by default.** Every migration ends by revoking and re-granting exactly what each role needs; CI's stand-in (`00_supabase_roles.sql`) copies the default so a forgotten revoke fails the tests.
 - Secrets (API key, Supabase service key) live in GitHub Actions secrets, never in the repo.
@@ -120,14 +121,15 @@ Daniel can add his own rules and favoritism. Preferences live in a versioned con
 - `teams` (id = balldontlie id, abbreviation, city, name, full_name)
 - `games` (id = balldontlie id, season, game_date, tipoff_utc, home/away team + score, status, game_type, is_test)
   - status: scheduled | in_progress | final | postponed; game_type: regular | preseason | postseason | cup_final
-- `weeks` (season, week_num, start_date, end_date, slate_generated_at, slate_inputs jsonb, is_test)
+- `league_members` (league_id, player_id, joined_at) — readable by no API role
+- `weeks` (league_id, season, week_num, start_date, end_date, slate_generated_at, slate_inputs jsonb, is_test)
 - `slate_games` (week_id, game_id)
 - `leagues` (name, slate_size, commissioner_id → players) — one row for now; read and changed only through `get_league()` / `update_league()`
 - `players` (display_name, user_id → auth.users, must_change_password, access_token [unused after the cutover]) — readable by no API role
-- `picks` (player_id, game_id, picked_team_id, created_at, updated_at) — PK(player_id, game_id); never readable by anon
-- views: `players_public`, `team_records`, `pick_results` (internal), `weekly_standings`, `season_standings`
-- functions (the only way the site touches picks): `get_me()`, `submit_pick(game_id, team_id)`, `get_my_picks(week_id)`, `get_week_picks(week_id)`, `password_changed()`, `change_name(name)`; internal: `save_pick`, `current_player_id`; commissioner (SQL editor): `link_account`, `reset_password`
-- migrations: 001–004 V1; 005 accounts (alongside private links); 006 cutover (drops the link functions; everything members only); 007 `reset_password()` also ends the player's sessions; 008 `leagues` + League settings page; 009 `change_name()`
+- `picks` (league_id, player_id, game_id, picked_team_id, created_at, updated_at) — PK(league_id, player_id, game_id); never readable by anon
+- views: `players_public`, `team_records`, `pick_results` + `all_weekly_standings` (internal, every league), `weekly_standings`, `season_standings`
+- functions (the only way the site touches picks): `get_me()`, `submit_pick(game_id, team_id)` (one-league players) and `submit_pick(league_id, game_id, team_id)`, `my_league_ids()`, `get_my_picks(week_id)`, `get_week_picks(week_id)`, `password_changed()`, `change_name(name)`; internal: `save_pick`, `current_player_id`; commissioner (SQL editor): `link_account`, `reset_password`
+- migrations: 001–004 V1; 005 accounts (alongside private links); 006 cutover (drops the link functions; everything members only); 007 `reset_password()` also ends the player's sessions; 008 `leagues` + League settings page; 009 `change_name()`; 010 separate leagues (members, weeks, slates, picks per league)
 - Test data: season 0, negative game ids, is_test = true (`jobs/fake_week.py wipe` removes it)
 
 ## Build Order
@@ -140,7 +142,7 @@ Daniel can add his own rules and favoritism. Preferences live in a versioned con
 7. Wipe test data, load real data, generate Week 1 slate Mon Oct 19
 
 ## Post-V1 Roadmap (decided Dec 2026)
-Accounts now (mid-season, decided Dec 22); multiple leagues in the offseason (mid-April on).
+Accounts (mid-season, decided Dec 22), then multiple leagues (started Dec 28).
 
 1. **Accounts** (built Dec 22; live since the Dec 28 cutover). Decisions:
    - **Email + password** via Supabase Auth. No Google/Discord, no passkeys for now (passkeys are experimental in Supabase; maybe later as an optional add-on, with password as fallback).
@@ -152,7 +154,7 @@ Accounts now (mid-season, decided Dec 22); multiple leagues in the offseason (mi
    - **Front end:** Supabase's official JS library (supabase-js), version-pinned and saved in `site/`: an approved exception to "no JS libraries". Umami gets `data-exclude-hash="true"` too.
    - Help text: "Forgot your password? Text Daniel."
    - Mockups approved Dec 22: sign in, wrong password, set your password, signed-in account menu (Change password / Sign out), old-link notice.
-2. **Multiple leagues** (~1–2 weeks), each with its own slate and settings:
+2. **Multiple leagues** (moved up from the offseason, Dec 28 2026: build now, open to the public last). Three stages: separate the leagues (010), create and join for existing members, then public sign-up. Each league has its own slate and settings:
    - **Commissioner controls:** team preferences (weights, top-team overrides, repeat priority), games per week (slate size, guardrail 1–10) and max league size (players). Pick days stay fixed: Thu–Sun games, Mon–Wed pick window. The top-team pool (top 6) stays global.
    - **League creation:** phase 1 invite only; phase 2 anyone with an account.
    - **Players** can join several leagues. Picks are stored per league, since the same game can be in two leagues' slates.

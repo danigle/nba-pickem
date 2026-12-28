@@ -31,7 +31,7 @@ jobs:
     # Runs the migrations on a clean Postgres 16, then the security tests:
     # pick locks, hidden picks, token privacy, scoring; then accounts (005) and
     # the cutover to accounts only (006), password resets (007),
-    # league settings (008) and name changes (009).
+    # league settings (008), name changes (009) and separate leagues (010).
     runs-on: ubuntu-24.04
     services:
       postgres:
@@ -65,4 +65,6 @@ jobs:
             -f supabase/migrations/008_league_settings.sql \
             -f supabase/tests/league_test.sql \
             -f supabase/migrations/009_change_name.sql \
-            -f supabase/tests/change_name_test.sql
+            -f supabase/tests/change_name_test.sql \
+            -f supabase/migrations/010_separate_leagues.sql \
+            -f supabase/tests/separate_leagues_test.sql

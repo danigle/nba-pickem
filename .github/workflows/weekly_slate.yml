@@ -19,6 +19,9 @@ on:
       week:
         description: "Week number (blank = this week)"
         required: false
+      league:
+        description: "League id (blank = every league; required with force)"
+        required: false
       force:
         description: "Replace an existing slate"
         type: boolean
@@ -48,9 +51,11 @@ jobs:
       - name: Generate slate
         env:
           WEEK: ${{ inputs.week }}
+          LEAGUE: ${{ inputs.league }}
           FORCE: ${{ inputs.force }}
         run: |
           args=()
           [ -n "$WEEK" ] && args+=(--week "$WEEK")
+          [ -n "$LEAGUE" ] && args+=(--league "$LEAGUE")
           [ "$FORCE" = "true" ] && args+=(--force)
           python jobs/generate_slate.py "${args[@]}"
