@@ -154,7 +154,7 @@ h2 {
 
 /* ---------- Sign in and password forms ---------- */
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px 16px; }
-.card h2 { margin-top: 0; }
+.card h2 { margin-top: 0; overflow-wrap: anywhere; }
 .card label { display: block; font-size: 0.85rem; font-weight: 600; color: var(--muted); margin: 12px 0 6px; }
 .card input, .card select {
   width: 100%;
@@ -187,6 +187,33 @@ h2 {
   text-decoration: none;
   cursor: pointer;
 }
+.btn-small {
+  min-height: 44px;
+  padding: 8px 14px;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--accent);
+  background: none;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.btn-small.danger { color: var(--bad); border-color: var(--bad); }
+.btn-small:disabled { opacity: 0.7; cursor: default; }
+.btn-small:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
+.card + .card { margin-top: 16px; }
+
+/* Rows with a name on the left and a button on the right: leagues, players. */
+.rows { list-style: none; margin: 0; padding: 0; }
+.rows li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 0; }
+.rows li + li { border-top: 1px solid var(--line); }
+.rows .row-name { flex: 1 1 8rem; min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.rows small { display: block; color: var(--muted); font-weight: 400; }
+.confirm p { margin: 0 0 8px; overflow-wrap: anywhere; }
+.confirm .btn-small + .btn-small { margin-left: 6px; }
+.invite-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+
 .btn.secondary { margin-top: 10px; background: none; color: var(--accent); }
 .btn:disabled { opacity: 0.7; cursor: default; }
 .btn:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }

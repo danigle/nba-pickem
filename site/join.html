@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#141b2d">
+  <title>Join a league · NBA Pick'em</title>
+  <link rel="stylesheet" href="style.css">
+  <!-- Umami analytics. data-exclude-search and data-exclude-hash keep tokens in
+       URLs (old ?t= links, sign-in codes) out of recorded URLs and referrers; never remove them. -->
+  <script defer src="https://cloud.umami.is/script.js" data-website-id="4d8ccc58-86e2-4606-b4e5-d0b2fccf5b35" data-domains="nba-pickem.dackie.com" data-exclude-search="true" data-exclude-hash="true"></script>
+</head>
+<body>
+  <header>
+    <div class="head-row">
+      <h1>🏀 NBA Pick'em</h1>
+      <div class="account" id="account"></div>
+    </div>
+    <nav>
+      <a href="index.html">My Picks</a>
+      <a href="picks.html">Weekly Picks</a>
+      <a href="standings.html">Standings</a>
+    </nav>
+  </header>
+  <main></main>
+
+  <script src="config.js"></script>
+  <script src="vendor/supabase-js-2.120.0.js"></script>
+  <script src="app.js"></script>
+  <script>
+    // Invite links look like join.html#code. The part after # is never sent to a
+    // server, and analytics leaves it out (data-exclude-hash).
+    const main = document.querySelector("main");
+    const code = location.hash.slice(1);
+
+    async function init() {
+      const me = await startPage(main, { needsLeague: false });
+      if (!me) {
+        // Signed out: say why they're being asked to sign in.
+        if (main.querySelector("#signin")) {
+          main.insertAdjacentHTML("afterbegin",
+            `<div class="notice"><strong>You're invited to a league.</strong> Sign in to join it.</div>`);
+        }
+        return;
+      }
+      let invite;
+      try {
+        [invite] = await rpc("preview_invite", { p_code: code });
+      } catch (e) {
+        showNotice(main, `Couldn't open this invite: ${esc(e.message)}. Reload the page to try again.`, true);
+        return;
+      }
+      if (!invite) {
+        showNotice(main, "<strong>This invite link doesn't work.</strong> It may have been replaced. Ask the commissioner for a new one.", true);
+        return;
+      }
+      const open = () => {
+        chooseLeague(invite.league_id);
+        location.href = "index.html";
+      };
+      main.innerHTML = `
+        <div id="form-error" role="alert"></div>
+        <form class="card" id="join" novalidate>
+          <h2>${invite.is_member ? "You're already in" : "Join"} ${esc(invite.name)}</h2>
+          <p>${invite.players} player${invite.players === 1 ? "" : "s"} so far.
+            ${invite.is_member ? "" : `You'll show up as <strong>${esc(me.display_name)}</strong>, with 0 points to start.`}</p>
+          <button class="btn" type="submit">${invite.is_member ? "Open league" : "Join league"}</button>
+        </form>`;
+      const form = main.querySelector("#join");
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        if (invite.is_member) return open();
+        clearFormError(main);
+        setBusy(form, "Joining…");
+        try {
+          await rpc("join_league", { p_code: code });
+        } catch (err) {
+          setBusy(form, null);
+          formError(main, `<strong>Not joined:</strong> ${esc(err.message)}.`);
+          form.querySelector("button").focus();
+          return;
+        }
+        open();
+      });
+    }
+
+    // A second invite opened in the same tab only changes the part after #.
+    window.addEventListener("hashchange", () => location.reload());
+    init();
+  </script>
+</body>
+</html>

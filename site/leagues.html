@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#141b2d">
+  <title>My leagues · NBA Pick'em</title>
+  <link rel="stylesheet" href="style.css">
+  <!-- Umami analytics. data-exclude-search and data-exclude-hash keep tokens in
+       URLs (old ?t= links, sign-in codes) out of recorded URLs and referrers; never remove them. -->
+  <script defer src="https://cloud.umami.is/script.js" data-website-id="4d8ccc58-86e2-4606-b4e5-d0b2fccf5b35" data-domains="nba-pickem.dackie.com" data-exclude-search="true" data-exclude-hash="true"></script>
+</head>
+<body>
+  <header>
+    <div class="head-row">
+      <h1>🏀 NBA Pick'em</h1>
+      <div class="account" id="account"></div>
+    </div>
+    <nav>
+      <a href="index.html">My Picks</a>
+      <a href="picks.html">Weekly Picks</a>
+      <a href="standings.html">Standings</a>
+    </nav>
+  </header>
+  <main></main>
+
+  <script src="config.js"></script>
+  <script src="vendor/supabase-js-2.120.0.js"></script>
+  <script src="app.js"></script>
+  <script>
+    const main = document.querySelector("main");
+
+    async function init() {
+      const me = await startPage(main, { needsLeague: false });
+      if (!me) return;
+      if (!me.leagues) {
+        showNotice(main, "Couldn't load your leagues. Reload the page to try again.", true);
+        return;
+      }
+      const sizes = Array.from({ length: 10 }, (_, i) => i + 1);
+      const plural = (n) => `${n} game${n === 1 ? "" : "s"} a week`;
+      main.innerHTML = `
+        <section class="card" aria-labelledby="mine">
+          <h2 id="mine">My leagues</h2>
+          ${me.leagues.length ? `<ul class="rows">${me.leagues.map((l) => `
+            <li><span class="row-name">${esc(l.name)}
+                <small>${plural(l.slate_size)}${l.is_commissioner ? " · You're the commissioner" : ""}</small></span>
+              ${l.league_id === me.league.league_id ? `<span>✓ Showing now</span>`
+                : `<button type="button" class="btn-small" data-league="${l.league_id}">Switch<span class="sr-only"> to ${esc(l.name)}</span></button>`}
+            </li>`).join("")}</ul>`
+            : `<p>You're not in a league yet. Create one below, or open an invite link.</p>`}
+        </section>
+        <form class="card" id="create" novalidate>
+          <h2>Create a league</h2>
+          <div id="form-error" role="alert"></div>
+          <label for="league-name">League name</label>
+          <input id="league-name" name="leagueName" type="text" maxlength="40" autocomplete="off">
+          <label for="slate-size">Games per week</label>
+          <select id="slate-size" name="slateSize">
+            ${sizes.map((n) => `<option${n === 7 ? " selected" : ""}>${n}</option>`).join("")}
+          </select>
+          <p class="hint">You'll be the commissioner and get a link to invite players. Games run Thursday to Sunday,
+            and a new league's first games are picked on a Monday.</p>
+          <button class="btn" type="submit">Create league</button>
+        </form>`;
+      main.querySelectorAll("[data-league]").forEach((b) => b.addEventListener("click", () => {
+        chooseLeague(b.dataset.league);
+        location.href = "index.html";
+      }));
+      const form = main.querySelector("#create");
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const name = form.leagueName.value.trim();
+        if (!name) {
+          formError(main, "Enter a league name.", form.leagueName);
+          return;
+        }
+        clearFormError(main);
+        setBusy(form, "Creating…");
+        try {
+          chooseLeague(await rpc("create_league", { p_name: name, p_slate_size: Number(form.slateSize.value) }));
+        } catch (err) {
+          setBusy(form, null);
+          formError(main, `<strong>League NOT created:</strong> ${esc(err.message)}`, form.leagueName);
+          return;
+        }
+        location.href = "settings.html#new";
+      });
+    }
+
+    init();
+  </script>
+</body>
+</html>

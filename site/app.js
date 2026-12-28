@@ -32,7 +32,8 @@ function rpc(name, args) {
 // Members only: every page calls startPage() first. It resolves to the signed-in
 // player, or null when it showed a sign-in or password form instead.
 
-async function startPage(main) {
+// needsLeague: false for the pages a player in no league can still use.
+async function startPage(main, { needsLeague = true } = {}) {
   if (!isConfigured()) {
     showNotice(main, "<strong>Not connected yet.</strong> The database is still being set up. Check back soon.");
     return null;
@@ -43,13 +44,14 @@ async function startPage(main) {
     showSignIn(main, oldLink);
     return null;
   }
-  let me, league;
+  let me, leagues;
   try {
-    [[me], league] = await Promise.all([rpc("get_me", {}), loadLeague()]);
+    [[me], leagues] = await Promise.all([rpc("get_me", {}), loadLeagues()]);
   } catch (e) {
     showNotice(main, `Couldn't load your account: ${esc(e.message)}`, true);
     return null;
   }
+  const league = currentLeague(leagues);
   if (league) showLeagueName(league.name);
   showAccountMenu(me, data.session.user.email, league?.is_commissioner);
   if (!me) {
@@ -60,18 +62,39 @@ async function startPage(main) {
     showPasswordForm(main, true);
     return null;
   }
-  return { ...me, league };
+  if (needsLeague && leagues && !leagues.length) {
+    showNotice(main, `<strong>You're not in a league yet.</strong> Open the invite link you were sent,
+      or <a href="leagues.html">create your own league</a>.`);
+    return null;
+  }
+  return { ...me, league, leagues };
 }
 
-// The player's league: name, slate_size, is_commissioner. Null if it can't load:
-// picks and standings don't depend on it, so the page carries on without it.
-async function loadLeague() {
+// The player's leagues: league_id, name, slate_size, is_commissioner. Null if they
+// can't load: picks and standings then fall back to the first league (loadWeeks).
+async function loadLeagues() {
   try {
-    const [league] = await rpc("get_league", {});
-    return league || null;
+    return await rpc("get_my_leagues", {});
   } catch {
     return null;
   }
+}
+
+// The league this device is showing: the last one chosen, or the player's first.
+const LEAGUE_KEY = "pickem_league";
+
+function currentLeague(leagues) {
+  let chosen = null;
+  try {
+    chosen = Number(localStorage.getItem(LEAGUE_KEY));
+  } catch { /* storage blocked: use the first league */ }
+  return leagues?.find((l) => l.league_id === chosen) || leagues?.[0] || null;
+}
+
+function chooseLeague(leagueId) {
+  try {
+    localStorage.setItem(LEAGUE_KEY, leagueId);
+  } catch { /* storage blocked: the choice can't be kept */ }
 }
 
 function showLeagueName(name) {
@@ -180,7 +203,9 @@ async function showPasswordForm(main, required) {
     document.title = "Password saved · NBA Pick'em";
     main.innerHTML = `<div class="notice" role="status"><strong>✓ Password saved.</strong>
       Use it next time you sign in.</div>
-      <a class="btn" href="${esc(location.pathname.split("/").pop() || "index.html")}">Continue</a>`;
+      <button class="btn" type="button" id="continue">Continue</button>`;
+    // Reload rather than link: keeps the invite code in join.html's address.
+    main.querySelector("#continue").addEventListener("click", () => location.reload());
   });
 }
 
@@ -243,6 +268,7 @@ function showAccountMenu(me, email, isCommissioner) {
     </button>
     <div class="menu-list" id="account-menu" hidden>
       ${isCommissioner ? `<button type="button" data-action="settings">League settings</button>` : ""}
+      ${me ? `<button type="button" data-action="leagues">My leagues</button>` : ""}
       ${me ? `<button type="button" data-action="name">Change name</button>` : ""}
       <button type="button" data-action="password">Change password</button>
       <button type="button" data-action="signout">Sign out</button>
@@ -279,6 +305,8 @@ function showAccountMenu(me, email, isCommissioner) {
       location.href = "index.html";
     } else if (action === "settings") {
       location.href = "settings.html";
+    } else if (action === "leagues") {
+      location.href = "leagues.html";
     } else if (action === "name") {
       setOpen(false);
       showNameForm(document.querySelector("main"), me);
@@ -305,6 +333,33 @@ function clearFormError(main) {
   main.querySelectorAll("input").forEach((i) => i.removeAttribute("aria-invalid"));
 }
 
+// A button that asks before doing something that can't be undone: it swaps itself
+// for the question with Yes / Cancel, and Cancel brings it back.
+function confirmButton(button, question, yesLabel, action) {
+  button.addEventListener("click", () => {
+    const box = document.createElement("div");
+    box.className = "confirm";
+    box.setAttribute("role", "group");
+    box.setAttribute("aria-label", question);
+    box.innerHTML = `<p>${esc(question)}</p>
+      <button type="button" class="btn-small danger">${esc(yesLabel)}</button>
+      <button type="button" class="btn-small">Cancel</button>`;
+    const [yes, cancel] = box.querySelectorAll("button");
+    const close = () => {
+      box.replaceWith(button);
+      button.focus();
+    };
+    cancel.addEventListener("click", close);
+    box.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
+    yes.addEventListener("click", async () => {
+      yes.disabled = cancel.disabled = true;
+      await action(close);
+    });
+    button.replaceWith(box);
+    cancel.focus();
+  });
+}
+
 // Disable the form while it's working (label = button text), or restore it (null).
 function setBusy(form, label) {
   const button = form.querySelector("button[type=submit]");
@@ -321,8 +376,12 @@ async function loadTeams() {
   return Object.fromEntries(rows.map((t) => [t.id, t]));
 }
 
-async function loadWeeks() {
-  return api("weeks?select=id,season,week_num,start_date,end_date,is_test&order=start_date.asc,id.asc");
+// One league's weeks. If the league didn't load, the first league's.
+async function loadWeeks(league) {
+  const weeks = await api("weeks?select=id,league_id,season,week_num,start_date,end_date,is_test" +
+    `${league ? `&league_id=eq.${league.league_id}` : ""}&order=start_date.asc,id.asc`);
+  const leagueId = league ? league.league_id : Math.min(...weeks.map((w) => w.league_id));
+  return weeks.filter((w) => w.league_id === leagueId);
 }
 
 async function loadSlateGames(weekId) {
@@ -332,8 +391,8 @@ async function loadSlateGames(weekId) {
   return api(`games?id=in.(${ids})&order=tipoff_utc.asc,id.asc`);
 }
 
-async function loadPlayers() {
-  return api("players_public?select=id,display_name&order=display_name.asc");
+async function loadPlayers(leagueId) {
+  return api(`players_public?select=id,display_name&league_id=eq.${leagueId}&order=display_name.asc`);
 }
 
 // ---------- Dates & weeks ----------
