@@ -24,7 +24,7 @@ See README.md for the full setup steps.
 - [x] Pages deployed; `PICKEM_ENABLED=true`; 3 players added; Week 1 slate preview passes every rule
 - [x] Test data wiped (Dec 18); Matt + Jeff testing on real games (Week 9)
 - [x] Custom domain `nba-pickem.dackie.com` (Dec 18): DNS CNAME → `danigle.github.io`, HTTPS enforced; old `danigle.github.io/nba-pickem/?t=…` links 301 to the new domain with the token kept
-- [ ] Accounts cutover (README → Accounts → Cutover): run 005, link every player, merge the accounts PR, run 006, text temporary passwords
+- [x] Accounts cutover (Dec 28): 005 + 006 run, Daniel/Matt/Jeff linked, sign-up disabled; verified from outside: signed-out API reads 401, link functions gone, sign-up refused, live pages axe-clean
 - [ ] December: add the 2026–27 Cup Final id to `cup_final_game_ids` in `jobs/league.toml`
 
 ## Locked Decisions
@@ -138,7 +138,7 @@ Daniel can add his own rules and favoritism. Preferences live in a versioned con
 ## Post-V1 Roadmap (decided Dec 2026)
 Accounts now (mid-season, decided Dec 22); multiple leagues in the offseason (mid-April on).
 
-1. **Accounts** (built Dec 22; cutover pending: README → Accounts). Decisions:
+1. **Accounts** (built Dec 22; live since the Dec 28 cutover). Decisions:
    - **Email + password** via Supabase Auth. No Google/Discord, no passkeys for now (passkeys are experimental in Supabase; maybe later as an optional add-on, with password as fallback).
    - **Invite only:** public sign-up is off in Supabase; Daniel creates each account with a temporary password. On first sign-in (and after a reset) the player must set their own password (8+ characters).
    - **Resets:** players text Daniel; he runs `reset_password()` in the Supabase SQL editor (never in GitHub Actions, whose logs are public). No email service needed yet; adding one (e.g. Resend) later turns on self-serve "Forgot password?".
