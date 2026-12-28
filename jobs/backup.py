@@ -36,7 +36,7 @@ def main():
     now = datetime.now(timezone.utc)
     weeks = db.select("weeks", [("is_test", "eq.false"), ("order", "id")])
     week_ids = {w["id"] for w in weeks}
-    games = db.select("games", [("select", "id,tipoff_utc,is_test")])
+    games = db.select("games", [("select", "id,tipoff_utc,is_test"), ("order", "id")])
     tables = {
         "players": db.select("players", [("select", "id,display_name,created_at"), ("order", "id")]),
         "weeks": weeks,

@@ -39,7 +39,12 @@ class Supabase:
         return resp.json() if resp.content else None
 
     def select(self, table, params=()):
-        """All matching rows. params: list of (key, value) PostgREST filters."""
+        """All matching rows. params: list of (key, value) PostgREST filters.
+
+        Results come in pages of PAGE_SIZE, so pass a unique "order" for any
+        table that can outgrow one page: without it, Postgres may repeat rows
+        on one page and skip them on another.
+        """
         params = list(params)
         if any(k == "limit" for k, _ in params):
             return self._request("GET", table, params)

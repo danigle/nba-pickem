@@ -18,7 +18,7 @@ The project brief and rules are in [`CLAUDE.md`](CLAUDE.md).
 
 ### Supabase (~15 min)
 1. Sign up at supabase.com → **New project**. Free plan; region **West US**; save the database password in your password manager. Leave the Data API enabled.
-2. **SQL Editor → New query:** paste and **Run** each file in `supabase/migrations/`, in order: `001` → `002` → `003` → `004` → `005` → `006`. Each should say "Success. No rows returned." (A live league that predates accounts runs `005` and `006` as part of the [cutover](#cutover-to-accounts-one-time).)
+2. **SQL Editor → New query:** paste and **Run** each file in `supabase/migrations/`, in order: `001` → `002` → `003` → `004` → `005` → `006` → `007`. Each should say "Success. No rows returned." (A live league that predates accounts runs `005` and `006` as part of the [cutover](#cutover-to-accounts-one-time).)
 3. **Check:** Table Editor lists 6 tables, none flagged "RLS disabled". (RLS is switched on by `004`; nothing to toggle by hand.) Security Advisor may flag the views as "Security Definer View". That's intentional: it's how the views show standings without exposing tokens.
 4. **Keys:** Project Settings → API Keys. Note the project URL, the **publishable** key (or legacy anon), and the **secret** key (or legacy service_role).
 
@@ -62,6 +62,7 @@ tables only store the account id.
 select reset_password('matt@example.com');
 ```
 Returns a new temporary password to text them; they choose their own after signing in.
+It also signs them out on every device (within an hour, when the current access token expires).
 Run these in the SQL editor only, never in GitHub Actions (public logs).
 
 ### Cutover to accounts (one time)
@@ -106,7 +107,7 @@ Each week is a commit, so git history holds every version. Backups are public-sa
 tokens, emails or account ids**, and only picks for games that had already tipped off.
 
 ### Restoring from a backup
-1. Set up a fresh Supabase project and run migrations `001`–`006` (Setup steps 1–3).
+1. Set up a fresh Supabase project and run migrations `001`–`007` (Setup steps 1–3).
 2. Run Admin → `load-data` so the teams and games exist (picks reference them).
 3. Restore (locally, with the three env vars set):
    ```
@@ -127,6 +128,7 @@ tokens, emails or account ids**, and only picks for games that had already tippe
   - `accounts_test.sql`: signed-in picks follow the same rules, players only touch their own data,
     commissioner tools are SQL-editor only
   - `cutover_test.sql`: after the cutover, signed-out visitors see nothing and private links are gone
+  - `reset_sessions_test.sql`: a password reset signs that player out everywhere
 
 ```
 pip install -r jobs/requirements-dev.txt
