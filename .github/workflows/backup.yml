@@ -1,7 +1,8 @@
 name: Weekly backup
 
-# Exports players, weeks, slates and locked picks (no tokens) to the
-# `backups` branch. Each week is a commit, so git history holds every version.
+# Exports players, leagues, weeks, slates and locked picks (no tokens) to the
+# `backups` branch, encrypted with the BACKUP_PASSPHRASE secret because the branch
+# is public. Each week is a commit, so git history holds every version.
 
 on:
   schedule:
@@ -29,6 +30,10 @@ jobs:
       - run: pip install -r jobs/requirements.txt
       - name: Export
         run: python jobs/backup.py --out "$RUNNER_TEMP/backup"
+      - name: Encrypt
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: bash jobs/encrypt_backup.sh "$RUNNER_TEMP/backup" "$RUNNER_TEMP/encrypted"
       - name: Commit to the backups branch
         run: |
           git config user.name "github-actions[bot]"
@@ -41,7 +46,8 @@ jobs:
             git worktree add --detach "$RUNNER_TEMP/bk"
             cd "$RUNNER_TEMP/bk" && git switch --orphan backups
           fi
-          cp "$RUNNER_TEMP"/backup/* .
+          git rm -rq --ignore-unmatch .   # older backups were plain JSON
+          cp "$RUNNER_TEMP"/encrypted/* .
           git add -A
           if git diff --cached --quiet; then
             echo "No changes since the last backup."

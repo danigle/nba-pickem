@@ -42,8 +42,9 @@ See README.md for the full setup steps.
 - **Pick visibility:** other players' picks are hidden until that game locks
 - **Postponed/cancelled games:** voided — no point, no penalty
 - **Reminders:** manual (group text) for V1
-- **Onboarding:** invite only. Daniel creates each account (Supabase Auth → Add user), links it with `link_account()` and texts the player the site address + a temporary password; they set their own on first sign-in. Resets: `reset_password()`. (Before the accounts cutover: private `?t=` links.)
-- **Names:** players change their own display name (account menu → Change name): up to 20 characters, unique regardless of capitalization, no invisible characters. The rules live in `change_name()` and the `players_name_any_case` index. No separate team name.
+- **Onboarding:** until sign-up opens, Daniel creates each account (Supabase Auth → Add user), links it with `link_account()` and texts the player the site address + a temporary password; they set their own on first sign-in. Resets: `reset_password()`. (Before the accounts cutover: private `?t=` links.)
+- **Sign-up:** visitors create their own account (email + password, no confirmation email) once Daniel opens it: README → Opening sign-up. Supabase holds the switch; the site shows the form only when sign-up is on, "Confirm email" is off and `turnstileSiteKey` is set. **No emails are sent for now** (decided Dec 28 2026): every help message says to email Daniel (`contactEmail` in `site/config.js`).
+- **Names:** a new account picks a name first (`create_player`) and can change it (account menu → Change name): up to 20 characters, no invisible characters, unique **within each league** regardless of capitalization. The rules live in `tidy_name()`, `change_name()` and `join_league()`; no index enforces them. No separate team name.
 - **Late joiners:** allowed; they start at 0 points.
 - **Budget:** $0 (free tiers only)
 
@@ -100,8 +101,8 @@ Daniel can add his own rules and favoritism. Preferences live in a versioned con
 - **Pick locks MUST be enforced in the database**, never only in the UI. The rules live in one internal `SECURITY DEFINER` function, `save_pick()`: `now() < tipoff_utc`, status still scheduled, the game is in a slate, and the team plays in that game. `submit_pick(game_id, team_id)` finds the signed-in player via `auth.uid()` and calls it. No direct INSERT/UPDATE on `picks` for anon or authenticated.
 - **Never expose `access_token`, account ids or emails.** Nobody but the owner reads `players` or `auth.users`; the site uses `players_public` (id + name only).
 - **Hidden picks must be enforced in the database too**: players read others' picks only through `get_week_picks()`, which returns locked games only, plus their own picks via `get_my_picks()`.
-- **League isolation is enforced in the database** (010): policies, views and functions all filter by `my_league_ids()`. Views run as the owner and skip RLS, so any new view the site reads must filter itself. Keep public sign-up off until stage 3.
-- **Accounts (Supabase Auth, email + password)**, invite only, members only (Dec 2026; replaced private links). Sign-in and sessions use supabase-js; data requests stay plain `fetch()` with the session's access token. `get_me()` returns `must_change_password`: the site forces a new password after a temporary one. Commissioner tools `link_account()` / `reset_password()` are granted to no role: SQL editor only.
+- **League isolation is enforced in the database** (010): policies, views and functions all filter by `my_league_ids()`. Views run as the owner and skip RLS, so any new view the site reads must filter itself.
+- **Accounts (Supabase Auth, email + password)**, members only (Dec 2026; replaced private links). Sign-in and sessions use supabase-js; data requests stay plain `fetch()` with the session's access token. `get_me()` returns `must_change_password`: the site forces a new password after a temporary one. Commissioner tools `link_account()` / `reset_password()` are granted to no role: SQL editor only.
 - **Supabase grants new functions to anon/authenticated by default.** Every migration ends by revoking and re-granting exactly what each role needs; CI's stand-in (`00_supabase_roles.sql`) copies the default so a forgotten revoke fails the tests.
 - Secrets (API key, Supabase service key) live in GitHub Actions secrets, never in the repo.
 - Verify balldontlie's game object includes a usable tip-off datetime before building lock logic.
@@ -111,11 +112,11 @@ Daniel can add his own rules and favoritism. Preferences live in a versioned con
 - **Monday slate retries:** Weekly slate runs Mon 08:37, 10:37, 13:37, 19:37 and Tue 13:37 UTC (Dec 2026: starts ran up to ~21 h late); generation is idempotent (an existing slate means success, nothing to do), so retries are safe.
 - **Runner pinned to `ubuntu-24.04`:** `ubuntu-latest` moves to Ubuntu 26 starting Oct 19 2026 (launch day). Upgrade deliberately, off-peak.
 - **Live scores:** `live_scores.py` runs every 30 min Thu–Mon UTC, refreshes only dates with unfinished games that tipped off in the last 36 h (wide because GitHub starts runs hours late), and makes no API calls otherwise. Its own concurrency group, so it never bumps the daily/Monday jobs.
-- **Backups:** weekly to the public `backups` branch via `jobs/backup.py`: no tokens, only picks for games that have tipped off, no test data. Restore steps are in the README.
+- **Backups:** weekly to the public `backups` branch via `jobs/backup.py`, encrypted with the `BACKUP_PASSPHRASE` secret (`jobs/encrypt_backup.sh`; no secret, no backup): no tokens, only picks for games that have tipped off, no test data. Restore steps are in the README.
 - **New tables need explicit grants**, including for `service_role` (the Python jobs): since Oct 30 2026 Supabase no longer grants them by default.
 - **Database tests:** `supabase/tests/security_test.sql` runs in CI after the migrations. Any change to migrations must keep it passing; add a case for any new rule.
 - **Umami analytics:** the tag must keep `data-exclude-search="true"` and `data-exclude-hash="true"`, or tokens in URLs (old `?t=…` links, auth codes) end up in Umami's recorded URLs and referrers. `data-domains` limits tracking to `nba-pickem.dackie.com`.
-- **Third-party scripts:** only Umami's tag and supabase-js (vendored and version-pinned in `site/vendor/`, MIT license alongside). Upgrade supabase-js deliberately: replace the file, update the three `<script>` tags, re-run the accounts checks.
+- **Third-party scripts:** only Umami's tag, Cloudflare Turnstile (sign-in and sign-up forms only, loaded from Cloudflare as they require) and supabase-js (vendored and version-pinned in `site/vendor/`, MIT license alongside). Upgrade supabase-js deliberately: replace the file, update the three `<script>` tags, re-run the accounts checks.
 - **GitHub Pages (free)** requires a public repo — only the Supabase anon key may appear in front-end code.
 
 ## Data Model (see `supabase/migrations/`)
@@ -130,8 +131,8 @@ Daniel can add his own rules and favoritism. Preferences live in a versioned con
 - `players` (display_name, user_id → auth.users, must_change_password, access_token [unused after the cutover]) — readable by no API role
 - `picks` (league_id, player_id, game_id, picked_team_id, created_at, updated_at) — PK(league_id, player_id, game_id); never readable by anon
 - views: `players_public`, `team_records`, `pick_results` + `all_weekly_standings` (internal, every league), `weekly_standings`, `season_standings`
-- functions (the only way the site touches picks): `get_me()`, `submit_pick(game_id, team_id)` (one-league players) and `submit_pick(league_id, game_id, team_id)`, `my_league_ids()`, `get_my_picks(week_id)`, `get_week_picks(week_id)`, `password_changed()`, `change_name(name)`; internal: `save_pick`, `current_player_id`; leagues: `get_my_leagues`, `create_league`, `preview_invite`, `join_league`; commissioner only: `update_league`, `get_invite`, `replace_invite`, `remove_member`; commissioner (SQL editor): `link_account`, `reset_password`
-- migrations: 001–004 V1; 005 accounts (alongside private links); 006 cutover (drops the link functions; everything members only); 007 `reset_password()` also ends the player's sessions; 008 `leagues` + League settings page; 009 `change_name()`; 010 separate leagues (members, weeks, slates, picks per league); 011 create, invite, join, remove
+- functions (the only way the site touches picks): `get_me()`, `submit_pick(game_id, team_id)` (one-league players) and `submit_pick(league_id, game_id, team_id)`, `my_league_ids()`, `get_my_picks(week_id)`, `get_week_picks(week_id)`, `password_changed()`, `create_player(name)`, `change_name(name)`; internal: `save_pick`, `current_player_id`; leagues: `get_my_leagues`, `create_league`, `preview_invite`, `join_league`; commissioner only: `update_league`, `get_invite`, `replace_invite`, `remove_member`; commissioner (SQL editor): `link_account`, `reset_password`, `delete_account`
+- migrations: 001–004 V1; 005 accounts (alongside private links); 006 cutover (drops the link functions; everything members only); 007 `reset_password()` also ends the player's sessions; 008 `leagues` + League settings page; 009 `change_name()`; 010 separate leagues (members, weeks, slates, picks per league); 011 create, invite, join, remove; 012 sign-up, names unique per league, `delete_account`
 - Test data: season 0, negative game ids, is_test = true (`jobs/fake_week.py wipe` removes it)
 
 ## Build Order
@@ -154,11 +155,11 @@ Accounts (mid-season, decided Dec 22), then multiple leagues (started Dec 28).
    - **Accounts only after a Monday cutover:** private `?t=` links stop working; old links show "Private links have been retired. Sign in…".
    - **Members only:** My Picks, Weekly Picks and Standings all require sign-in.
    - **Front end:** Supabase's official JS library (supabase-js), version-pinned and saved in `site/`: an approved exception to "no JS libraries". Umami gets `data-exclude-hash="true"` too.
-   - Help text: "Forgot your password? Text Daniel."
+   - Help text: "Forgot your password? Email Daniel." (was "Text Daniel" until Dec 28)
    - Mockups approved Dec 22: sign in, wrong password, set your password, signed-in account menu (Change password / Sign out), old-link notice.
 2. **Multiple leagues** (moved up from the offseason, Dec 28 2026: build now, open to the public last). Three stages: separate the leagues (010), create and join for existing members, then public sign-up. Each league has its own slate and settings:
    - **Commissioner controls:** team preferences (weights, top-team overrides, repeat priority), games per week (slate size, guardrail 1–10) and max league size (players). Pick days stay fixed: Thu–Sun games, Mon–Wed pick window. The top-team pool (top 6) stays global.
-   - **League creation:** phase 1 invite only; phase 2 anyone with an account.
+   - **League creation:** anyone with an account (since 011).
    - **Players** can join several leagues. Picks are stored per league, since the same game can be in two leagues' slates.
    - **Slates:** one per league per week, seeded by league + season + week. Game data stays shared (one balldontlie ingest).
    - **Migration:** the current league becomes League 1, and `slate_prefs.toml` becomes its settings in the database.
@@ -171,4 +172,4 @@ Spreads, confidence points, tiebreakers, chat, native app, multiple leagues, pub
 - Owner: Daniel. Comfortable with SQL and Python; prefers direct, concise explanations.
 - Keep code simple and readable over clever.
 - Ask before adding dependencies or anything that could cost money.
-- Approved dependencies: `requests` (Python jobs), `pytest` (dev only), `playwright` (dev only, browser tests in `tests/site/`). Front end uses plain `fetch()`; no JS libraries except the approved ones: Umami's tag and supabase-js (for accounts).
+- Approved dependencies: `requests` (Python jobs), `pytest` (dev only), `playwright` (dev only, browser tests in `tests/site/`). Front end uses plain `fetch()`; no JS libraries except the approved ones: Umami's tag, supabase-js (for accounts) and Cloudflare Turnstile (bot check).

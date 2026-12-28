@@ -18,13 +18,14 @@ The project brief and rules are in [`CLAUDE.md`](CLAUDE.md).
 
 ### Supabase (~15 min)
 1. Sign up at supabase.com → **New project**. Free plan; region **West US**; save the database password in your password manager. Leave the Data API enabled.
-2. **SQL Editor → New query:** paste and **Run** each file in `supabase/migrations/`, in order: `001` → `002` → `003` → `004` → `005` → `006` → `007` → `008` → `009` → `010` → `011`. Each should say "Success. No rows returned." (A live league that predates accounts runs `005` and `006` as part of the [cutover](#cutover-to-accounts-one-time).)
+2. **SQL Editor → New query:** paste and **Run** each file in `supabase/migrations/`, in order: `001` → `002` → `003` → `004` → `005` → `006` → `007` → `008` → `009` → `010` → `011` → `012`. Each should say "Success. No rows returned." (A live league that predates accounts runs `005` and `006` as part of the [cutover](#cutover-to-accounts-one-time).)
 3. **Check:** Table Editor lists 9 tables, none flagged "RLS disabled". (RLS is switched on by `004`; nothing to toggle by hand.) Security Advisor may flag the views as "Security Definer View". That's intentional: it's how the views show standings without exposing tokens.
 4. **Keys:** Project Settings → API Keys. Note the project URL, the **publishable** key (or legacy anon), and the **secret** key (or legacy service_role).
 
 ### GitHub (~10 min)
 5. **Secrets** (Settings → Secrets and variables → Actions → Secrets):
-   `BALLDONTLIE_API_KEY`, `SUPABASE_URL`, `SUPABASE_SERVICE_KEY` (the secret key).
+   `BALLDONTLIE_API_KEY`, `SUPABASE_URL`, `SUPABASE_SERVICE_KEY` (the secret key), and `BACKUP_PASSPHRASE`
+   (20+ random characters; also keep it in your password manager, since backups can't be opened without it).
 6. **Site config:** put the project URL and **publishable** key in `site/config.js`.
 7. **Pages:** Settings → Pages → Source: **GitHub Actions**.
 8. **Turn it on:** Settings → Secrets and variables → Actions → Variables → `PICKEM_ENABLED` = `true`.
@@ -36,13 +37,14 @@ The project brief and rules are in [`CLAUDE.md`](CLAUDE.md).
 
 ## Accounts
 
-Players sign in with email + password. Accounts are invite only: the commissioner creates each one,
-and players text him when they forget their password. Emails stay in Supabase Auth; the league
+Players sign in with email + password. Visitors can create their own account once [sign-up is open](#opening-sign-up);
+until then Daniel creates each one. No emails are sent: players who forget their password email Daniel
+(`contactEmail` in `site/config.js`). Emails stay in Supabase Auth; the league
 tables only store the account id.
 
 ### One-time Supabase settings
 - **Authentication → Sign In / Providers → Email:** enabled. Turn **off** "Allow new users to sign up"
-  (invite only). Minimum password length: **8**.
+  (until [sign-up opens](#opening-sign-up)). Minimum password length: **8**.
 - **Authentication → Sign In / Providers → Email:** leave "Secure password change" **off**, so players can
   change a temporary password right after signing in.
 
@@ -57,9 +59,30 @@ tables only store the account id.
    **temporary password**: text it to them with the site address. On first sign-in they choose
    their own password.
 
+### Opening sign-up
+Until all of this is done, the site hides "Create an account". In this order:
+1. **Cloudflare → Turnstile → Add widget:** hostname `nba-pickem.dackie.com`, mode Managed. It gives a **site key**
+   (public) and a **secret key**.
+2. Put the site key in `site/config.js` (`turnstileSiteKey`) and deploy. Do this **before** step 3, or nobody can sign in.
+3. **Supabase → Project Settings → Authentication → Bot and Abuse Protection:** enable CAPTCHA protection, choose
+   Turnstile, paste the secret key.
+   Sign in on the site to check it.
+4. **Supabase → Authentication → Sign In / Providers:** turn **off** "Confirm email" (no emails are sent), then turn **on**
+   "Allow new users to sign up". "Create an account" appears on the sign-in page.
+
+To close sign-up, turn "Allow new users to sign up" off again.
+
+**Nobody proves they own the email they sign up with.** So send a new password only as a reply to an email from
+that same address, never to a request from somewhere else.
+
+### Delete an account
+When someone asks, from the address they sign in with: `select delete_account('matt@example.com');`
+It deletes their account, name, picks, and any league with nobody else in it. If they run a league with other
+players, it stops and says which; give that league a new `commissioner_id` first.
+
 ### Change a name
 Players change their own name on the site: account menu → **Change name** (up to 20 characters, no
-duplicates in any capitalization). Picks and points stay with them. After a change, use the new name
+duplicates within a league, in any capitalization). Picks and points stay with them. After a change, use the new name
 in `link_account()`. To change a name for someone, run this in the SQL editor:
 ```sql
 update players set display_name = 'New Name' where display_name = 'Old Name';
@@ -107,13 +130,12 @@ Each league has its own members, weeks, slates and picks (`010`), and nobody see
 - **Invite, remove players:** account menu → **League settings**. Each league has one invite link; replacing it, or
   removing a player, stops the old one working.
 - **New leagues** get their first slate from the next Weekly slate run (Mondays, with retries into Tuesday).
-- **Accounts are still invite only.** Someone who isn't on the site yet needs an account first. To add them without
-  putting them in League 1, pass `false`: `select link_account('Sam', 'sam@example.com', false);`
+- **While sign-up is closed,** someone new needs an account from Daniel first. To add them without putting them in
+  League 1, pass `false`: `select link_account('Sam', 'sam@example.com', false);`
   Then they open the invite link.
 - **League 1** is the original: it alone uses `jobs/slate_prefs.toml` (`house_league_id` in `jobs/league.toml`).
 - **Standings in the SQL editor:** read `all_weekly_standings`. `weekly_standings` and `season_standings`
   only show the signed-in player's leagues, so they're empty there.
-- **Keep public sign-up off** until the last stage (email, bot check, private backups) is live.
 
 ## Testing with fake games
 
@@ -140,17 +162,20 @@ python jobs/fake_week.py wipe                                 # delete all test 
 ## Backups
 
 **Weekly backup** (Tuesdays ~3:41 AM PT, or Actions → Weekly backup → Run workflow) commits
-`players.json`, `leagues.json`, `league_members.json`, `weeks.json`, `slate_games.json` and `picks.json` to the **`backups`** branch.
-Each week is a commit, so git history holds every version. Backups are public-safe: **no access
-tokens, emails or account ids**, and only picks for games that had already tipped off.
+an encrypted archive of `players.json`, `leagues.json`, `league_members.json`, `weeks.json`, `slate_games.json` and `picks.json` to the **`backups`** branch.
+Each week is a commit, so git history holds every version. The branch is public, so the archive needs
+`BACKUP_PASSPHRASE` to open; without that secret the job fails and saves nothing. It holds **no access tokens, emails,
+account ids or invite links**, and only picks for games that had already tipped off. Backups before Dec 29 2026 were
+plain JSON and are still in the branch's history.
 
 ### Restoring from a backup
-1. Set up a fresh Supabase project and run migrations `001`–`011` (Setup steps 1–3).
+1. Set up a fresh Supabase project and run migrations `001`–`012` (Setup steps 1–3).
 2. Run Admin → `load-data` so the teams and games exist (picks reference them).
 3. Restore (locally, with the three env vars set):
    ```
    git fetch origin backups && git worktree add /tmp/bk origin/backups
-   python jobs/restore.py --dir /tmp/bk
+   mkdir /tmp/open && gpg -d /tmp/bk/backup.tar.gz.gpg | tar -xz -C /tmp/open   # asks for the passphrase
+   python jobs/restore.py --dir /tmp/open
    ```
    It loads players → leagues → league_members → weeks → slate_games → picks, keeping ids, then prints three `setval` lines to
    run in the SQL editor so the id counters catch up.
@@ -172,6 +197,7 @@ tokens, emails or account ids**, and only picks for games that had already tippe
   - `change_name_test.sql`: players change only their own name, and can't copy someone else's
   - `separate_leagues_test.sql`: nobody sees or changes anything in a league they aren't in
   - `create_and_join_test.sql`: creating, inviting, joining and removing, within the limits
+  - `sign_up_test.sql`: a new account sees nobody until it joins a league, names are unique per league, deleting an account
 
 ```
 pip install -r jobs/requirements-dev.txt

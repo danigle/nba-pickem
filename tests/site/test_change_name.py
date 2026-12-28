@@ -55,12 +55,21 @@ def test_blank_taken_and_failed_names_are_announced(page, db):
     expect(alert).to_be_empty()
 
 
-def test_account_without_a_player_has_no_name_to_change(page, db):
+def test_account_without_a_player_picks_a_name_first(page, db):
     db.me = None
     page.goto("/index.html")
-    page.get_by_role("button", name="Account menu: player@example.com").click()
-    expect(page.get_by_role("button", name="Change password")).to_be_visible()
-    expect(page.get_by_role("button", name="Change name")).to_have_count(0)
+    expect(page.get_by_role("button", name="Account menu: player@example.com")).to_be_visible()
+    field = page.get_by_label("Name", exact=True)
+    expect(field).to_be_focused()
+    page.get_by_role("button", name="Continue").click()
+    expect(page.get_by_role("alert")).to_contain_text("Enter a name")
+    db.fail("create_player")
+    field.fill("Zed")
+    field.press("Enter")
+    expect(page.get_by_role("alert")).to_contain_text("Name NOT saved: database is down")
+    db.failing.clear()
+    field.press("Enter")
+    expect(page.locator("#subhead")).to_contain_text("Hi, Zed")
 
 
 @pytest.mark.parametrize("path", ["/index.html", "/picks.html", "/standings.html", "/settings.html"])

@@ -33,7 +33,8 @@ function rpc(name, args) {
 // player, or null when it showed a sign-in or password form instead.
 
 // needsLeague: false for the pages a player in no league can still use.
-async function startPage(main, { needsLeague = true } = {}) {
+// signInNote: HTML shown above the sign-in form.
+async function startPage(main, { needsLeague = true, signInNote = "" } = {}) {
   if (!isConfigured()) {
     showNotice(main, "<strong>Not connected yet.</strong> The database is still being set up. Check back soon.");
     return null;
@@ -41,7 +42,9 @@ async function startPage(main, { needsLeague = true } = {}) {
   const oldLink = retireOldLink();
   const { data } = await sb.auth.getSession();
   if (!data.session) {
-    showSignIn(main, oldLink);
+    showSignIn(main, oldLink
+      ? "<strong>Private links have been retired.</strong> Sign in with your email instead. Your picks and points are all still here."
+      : signInNote);
     return null;
   }
   let me, leagues;
@@ -55,7 +58,7 @@ async function startPage(main, { needsLeague = true } = {}) {
   if (league) showLeagueName(league.name);
   showAccountMenu(me, data.session.user.email, league?.is_commissioner);
   if (!me) {
-    showNotice(main, "This account isn't set up for the league yet. Text Daniel.", true);
+    showFirstName(main);
     return null;
   }
   if (me.must_change_password) {
@@ -118,11 +121,89 @@ function retireOldLink() {
   return had;
 }
 
-function showSignIn(main, oldLink) {
+// Who to ask for help. Until sign-up emails exist, a person does what they would.
+function contactLink(text) {
+  return `<a href="mailto:${esc(CFG.contactEmail)}">${esc(text)}</a>`;
+}
+
+// Can visitors create an account? Supabase has the switch (Authentication → Sign In
+// / Providers), so opening or closing sign-up needs no site change. It also needs
+// "Confirm email" off, since no emails are sent, and the bot check set up.
+let signUpCheck;
+function signUpOpen() {
+  signUpCheck ??= (async () => {
+    if (!CFG.turnstileSiteKey) return false;
+    try {
+      const res = await fetch(`${CFG.supabaseUrl}/auth/v1/settings`, { headers: { apikey: CFG.supabaseAnonKey } });
+      const settings = await res.json();
+      return settings.disable_signup === false && settings.mailer_autoconfirm === true;
+    } catch {
+      return false;
+    }
+  })();
+  return signUpCheck;
+}
+
+// Cloudflare Turnstile, the bot check on the sign-in and sign-up forms. token()
+// waits up to 15 seconds and resolves undefined if there's no answer; Supabase
+// then decides whether to let the request through. Each token works once.
+function botCheck(box) {
+  if (!CFG.turnstileSiteKey) return { token: async () => undefined, reset() {} };
+  let widget, token;
+  let blocked = false;  // Cloudflare's script couldn't load, so don't wait for it
+  let waiting = [];  // submits waiting for an answer
+  const settle = (value) => {
+    token = value;
+    waiting.forEach((done) => done(value));
+    waiting = [];
+  };
+  loadTurnstile().then(() => {
+    if (!box.isConnected) return;  // the player moved to another form meanwhile
+    widget = turnstile.render(box, {
+      sitekey: CFG.turnstileSiteKey,
+      theme: "dark",
+      size: "flexible",
+      callback: settle,
+      "expired-callback": () => { token = undefined; },  // it gets a new one by itself
+      "error-callback": () => settle(undefined),
+    });
+  }).catch(() => {
+    blocked = true;
+    settle(undefined);
+  });
+  return {
+    token: () => (token || blocked ? Promise.resolve(token) : new Promise((done) => {
+      waiting.push(done);
+      setTimeout(done, 15000);
+    })),
+    reset() {
+      token = undefined;
+      if (widget !== undefined) turnstile.reset(widget);
+    },
+  };
+}
+
+// Cloudflare requires loading this from their address, not a saved copy.
+let turnstileScript;
+function loadTurnstile() {
+  turnstileScript ??= new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+    script.onload = resolve;
+    script.onerror = reject;
+    document.head.append(script);
+  });
+  return turnstileScript;
+}
+
+const BOT_CHECK_FAILED = "<strong>The bot check didn't finish.</strong> Reload the page and try again. " +
+  "An ad blocker or VPN can get in its way.";
+
+// note: HTML shown above the form, on both the sign-in and create-account views.
+function showSignIn(main, note = "") {
   document.title = "Sign in · NBA Pick'em";
   main.innerHTML = `
-    ${oldLink ? `<div class="notice"><strong>Private links have been retired.</strong> Sign in with your email instead.
-      Your picks and points are all still here. No password yet? Text Daniel.</div>` : ""}
+    ${note ? `<div class="notice">${note}</div>` : ""}
     <div id="form-error" role="alert"></div>
     <form class="card" id="signin" novalidate>
       <h2>Sign in</h2>
@@ -131,10 +212,25 @@ function showSignIn(main, oldLink) {
              autocapitalize="none" spellcheck="false">
       <label for="password">Password</label>
       <input id="password" name="password" type="password" autocomplete="current-password">
+      <div class="bot-check"></div>
       <button class="btn" type="submit">Sign in</button>
-      <p class="help">Forgot your password? Text Daniel for a new one.<br>New here? Ask Daniel for an invite.</p>
+      <p class="help">Forgot your password? ${contactLink("Email Daniel")} from the address you sign in with.</p>
+      <div id="new-here"></div>
     </form>`;
   const form = main.querySelector("#signin");
+  const check = botCheck(form.querySelector(".bot-check"));
+  signUpOpen().then((open) => {
+    const box = form.querySelector("#new-here");
+    if (!open) {
+      box.innerHTML = `<p class="help">New here? ${contactLink("Email Daniel")} for an account.</p>`;
+      return;
+    }
+    box.innerHTML = `<button class="btn secondary" type="button">Create an account</button>`;
+    box.querySelector("button").addEventListener("click", () => {
+      showSignUp(main, note);
+      main.querySelector("#email").focus();
+    });
+  });
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const email = form.email.value.trim();
@@ -144,12 +240,116 @@ function showSignIn(main, oldLink) {
       return;
     }
     setBusy(form, "Signing in…");
-    const { error } = await sb.auth.signInWithPassword({ email, password });
+    const captchaToken = await check.token();
+    const { error } = await sb.auth.signInWithPassword({ email, password, options: { captchaToken } });
     if (error) {
       setBusy(form, null);
-      formError(main, /invalid login credentials/i.test(error.message)
-        ? "<strong>Wrong email or password.</strong> Try again, or text Daniel for a reset."
+      check.reset();
+      formError(main, /captcha/i.test(error.message) ? BOT_CHECK_FAILED
+        : /invalid login credentials/i.test(error.message)
+        ? `<strong>Wrong email or password.</strong> Try again, or ${contactLink("email Daniel")} for a new password.`
         : `Couldn't sign in: ${esc(error.message)}`, form.password);
+      return;
+    }
+    location.reload();
+  });
+}
+
+function showSignUp(main, note = "") {
+  document.title = "Create an account · NBA Pick'em";
+  main.innerHTML = `
+    ${note ? `<div class="notice">${note}</div>` : ""}
+    <div id="form-error" role="alert"></div>
+    <form class="card" id="signup" novalidate>
+      <h2>Create an account</h2>
+      <label for="email">Email</label>
+      <input id="email" name="email" type="email" autocomplete="email" inputmode="email"
+             autocapitalize="none" spellcheck="false" aria-describedby="email-hint">
+      <p class="hint" id="email-hint">Check the spelling: we don't send a confirmation. You sign in with it, and need
+        it if you forget your password.</p>
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" autocomplete="new-password" aria-describedby="pw-hint">
+      <p class="hint" id="pw-hint">At least 8 characters.</p>
+      <label for="confirm-password">Confirm password</label>
+      <input id="confirm-password" name="confirm" type="password" autocomplete="new-password">
+      <div class="bot-check"></div>
+      <button class="btn" type="submit">Create account</button>
+      <p class="help">What we keep and who sees it: <a href="privacy.html">Privacy</a></p>
+      <button class="btn secondary" type="button" id="to-signin">I have an account</button>
+    </form>`;
+  const form = main.querySelector("#signup");
+  const check = botCheck(form.querySelector(".bot-check"));
+  main.querySelector("#to-signin").addEventListener("click", () => {
+    showSignIn(main, note);
+    main.querySelector("#email").focus();
+  });
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const email = form.email.value.trim();
+    const password = form.password.value;
+    if (!form.email.validity.valid || !email) {
+      formError(main, "Enter your email address, like name@example.com.", form.email);
+      return;
+    }
+    if (password.length < 8) {
+      formError(main, "Your password needs at least 8 characters.", form.password);
+      return;
+    }
+    if (password !== form.confirm.value) {
+      formError(main, "The two passwords don't match.", form.confirm);
+      return;
+    }
+    setBusy(form, "Creating…");
+    const captchaToken = await check.token();
+    const { data, error } = await sb.auth.signUp({ email, password, options: { captchaToken } });
+    if (error || !data.session) {
+      setBusy(form, null);
+      check.reset();
+      const message = error ? error.message : "";
+      if (/already registered|already exists/i.test(message)) {
+        formError(main, `<strong>That email already has an account.</strong> Sign in instead, or
+          ${contactLink("email Daniel")} for a new password.`, form.email);
+      } else {
+        formError(main, /captcha/i.test(message) ? BOT_CHECK_FAILED
+          : `<strong>Account NOT created.</strong> ${esc(message)} ${contactLink("Email Daniel")} if it keeps happening.`);
+        form.querySelector("button").focus();
+      }
+      return;
+    }
+    location.reload();  // signed in: next is showFirstName
+  });
+}
+
+// A new account's first step: the name other players see. Creates the player.
+function showFirstName(main) {
+  document.title = "Pick your name · NBA Pick'em";
+  main.innerHTML = `
+    <div id="form-error" role="alert"></div>
+    <form class="card" id="first-name" novalidate>
+      <h2>Pick your name</h2>
+      <label for="display-name">Name</label>
+      <input id="display-name" name="displayName" type="text" maxlength="20" autocomplete="nickname"
+             spellcheck="false" aria-describedby="display-name-hint">
+      <p class="hint" id="display-name-hint">Up to 20 characters. Players in your leagues see it in the standings and picks.
+        You can change it later.</p>
+      <button class="btn" type="submit">Continue</button>
+    </form>`;
+  const form = main.querySelector("#first-name");
+  form.displayName.focus();
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const name = form.displayName.value.trim();
+    if (!name) {
+      formError(main, "Enter a name.", form.displayName);
+      return;
+    }
+    clearFormError(main);
+    setBusy(form, "Saving…");
+    try {
+      await rpc("create_player", { p_name: name });
+    } catch (err) {
+      setBusy(form, null);
+      formError(main, `<strong>Name NOT saved:</strong> ${esc(err.message)}`, form.displayName);
       return;
     }
     location.reload();
@@ -221,8 +421,8 @@ function showNameForm(main, me) {
       <label for="display-name">Name</label>
       <input id="display-name" name="displayName" type="text" maxlength="20" autocomplete="nickname"
              spellcheck="false" value="${esc(me.display_name)}" aria-describedby="display-name-hint">
-      <p class="hint" id="display-name-hint">Up to 20 characters. Everyone sees it in the standings and picks,
-        past weeks included. Your picks and points stay with you.</p>
+      <p class="hint" id="display-name-hint">Up to 20 characters. Players in your leagues see it in the
+        standings and picks, past weeks included. Your picks and points stay with you.</p>
       <button class="btn" type="submit">Save name</button>
       <button class="btn secondary" type="button" id="cancel">Cancel</button>
     </form>`;

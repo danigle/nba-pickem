@@ -25,6 +25,8 @@
   </header>
   <main></main>
 
+  <footer><a href="privacy.html">Privacy</a></footer>
+
   <script src="config.js"></script>
   <script src="vendor/supabase-js-2.120.0.js"></script>
   <script src="app.js"></script>
@@ -132,13 +134,18 @@
         <label for="invite-link">Invite link</label>
         <input id="invite-link" type="text" readonly aria-describedby="invite-hint"
                value="${esc(new URL(`join.html#${code}`, location.href).href)}">
-        <p class="hint" id="invite-hint">Anyone with this link and an account can join, up to 20 players.
-          New to the site? Ask Daniel to set up their account first.</p>
+        <p class="hint" id="invite-hint">Anyone with this link can join, up to 20 players.
+          <span id="new-players"></span></p>
         <div class="invite-actions">
           <button type="button" class="btn-small" id="copy">Copy link</button>
           <button type="button" class="btn-small" id="replace">Replace link</button>
         </div>
         <p class="hint" id="invite-status" role="status"></p>`;
+      signUpOpen().then((open) => {
+        box.querySelector("#new-players").innerHTML = open
+          ? "New to the site? They can create an account from the link."
+          : `New to the site? They need an account first: ${contactLink("email Daniel")}.`;
+      });
       const link = box.querySelector("#invite-link");
       const status = box.querySelector("#invite-status");
       link.addEventListener("focus", () => link.select());

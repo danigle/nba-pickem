@@ -35,6 +35,12 @@ TEAMS = [
 ]
 
 
+def fake_session(email):
+    return {"access_token": "fake", "refresh_token": "fake", "token_type": "bearer",
+            "expires_in": 86400, "expires_at": int(time.time()) + 86400,
+            "user": {"id": "u1", "email": email}}
+
+
 class FakeSupabase:
     """Canned league data. Tests can hold a request open or make it fail.
 
@@ -59,6 +65,10 @@ class FakeSupabase:
         self.players = [{"id": 1, "display_name": "Daniel"}]
         self.invites = {"abc123": {"league_id": 2, "name": "Second League", "players": 4, "is_member": False}}
         self.code = "firstcode"
+        self.site_key = ""    # Turnstile's; empty = sign-up closed, as in config.js until launch
+        self.auth_settings = {"disable_signup": True, "mailer_autoconfirm": False}
+        self.auth_calls = []  # (path, body) for every sign-in and sign-up
+        self.bot_check = "ok"
         self.queries = []     # every data request: "name?query" or "name {body}"
         self.picks = {}
         self.saves = []       # submit_pick calls the "database" accepted, in order
@@ -98,6 +108,44 @@ class FakeSupabase:
         key = body.get("p_team_id") or body.get("p_week_id") or week
         return f"{resource}:{key}" if key else resource
 
+    # ---------- Accounts ----------
+    def open_sign_up(self):
+        self.site_key = "test-key"
+        self.auth_settings = {"disable_signup": False, "mailer_autoconfirm": True}
+
+    def handle_config(self, route):
+        route.fulfill(content_type="text/javascript",
+                      body=CONFIG.replace('turnstileSiteKey: ""', f'turnstileSiteKey: "{self.site_key}"'))
+
+    def handle_turnstile(self, route):
+        """A stand-in bot check: a new token right away, or nothing if self.bot_check fails."""
+        if self.bot_check == "blocked":
+            route.abort()
+            return
+        route.fulfill(content_type="text/javascript", body="""
+            let n = 0, opts;
+            window.turnstile = {
+              render(box, o) { opts = o; box.textContent = "bot check"; this.reset(); return "w1"; },
+              reset() { setTimeout(() => opts.callback("token-" + ++n), 50); },
+            };""")
+
+    def handle_auth(self, route):
+        path = urlparse(route.request.url).path.split("/auth/v1/")[1]
+        if path == "settings":
+            route.fulfill(json=self.auth_settings)
+            return
+        body = json.loads(route.request.post_data or "{}")
+        self.auth_calls.append((path, body))
+        token = body.get("gotrue_meta_security", {}).get("captcha_token")
+        if self.site_key and not token:
+            route.fulfill(status=400, json={"code": "captcha_failed", "message": "captcha protection: request disallowed (no captcha_token found)"})
+        elif path == "signup" and body["email"] == "taken@example.com":
+            route.fulfill(status=422, json={"code": "user_already_exists", "message": "User already registered"})
+        elif path == "token" and body["password"] != "right-password":
+            route.fulfill(status=400, json={"code": "invalid_credentials", "message": "Invalid login credentials"})
+        else:
+            route.fulfill(json=fake_session(body["email"]))
+
     def league_action(self, route, resource, args):
         if resource == "create_league":
             if len(self.others) >= 3:
@@ -129,6 +177,9 @@ class FakeSupabase:
         if resource == "update_league":
             args = json.loads(route.request.post_data)
             self.league |= {"name": args["p_name"], "slate_size": args["p_slate_size"]}
+        if resource == "create_player":
+            self.me = {"player_id": 1, "must_change_password": False,
+                       "display_name": json.loads(route.request.post_data)["p_name"]}
         if resource == "change_name":
             name = json.loads(route.request.post_data)["p_name"]
             if name.lower() == "matt":
@@ -143,6 +194,7 @@ class FakeSupabase:
         correct = {"1": self.games[:1], "2": self.games[:2]}.get(key, [])
         data = {
             "get_me": [self.me] if self.me else [],
+            "create_player": self.me and self.me["display_name"],
             "change_name": self.me and self.me["display_name"],
             "get_my_leagues": [lg for lg in [self.league, *self.others] if lg],
             "get_invite": self.code,
@@ -188,16 +240,19 @@ def db():
 
 
 @pytest.fixture
-def page(browser, site_url, db):
-    """A signed-in player's tab. Use page.goto("/index.html")."""
+def page(browser, site_url, db, request):
+    """A signed-in player's tab. Use page.goto("/index.html").
+    Mark a test with @pytest.mark.signed_out to start without a session."""
     context = browser.new_context(base_url=site_url, viewport={"width": 375, "height": 800})
     context.route(lambda url: not url.startswith(site_url), lambda route: route.abort())
     context.route(f"{SUPABASE_URL}/rest/v1/**", db.handle)
-    session = {"access_token": "fake", "refresh_token": "fake", "token_type": "bearer",
-               "expires_in": 86400, "expires_at": int(time.time()) + 86400,
-               "user": {"id": "u1", "email": "player@example.com"}}
-    context.add_init_script(
-        f"localStorage.setItem('sb-{PROJECT_REF}-auth-token', {json.dumps(json.dumps(session))})")
+    context.route(f"{SUPABASE_URL}/auth/v1/**", db.handle_auth)
+    context.route("**/turnstile/v0/api.js*", db.handle_turnstile)
+    context.route("**/config.js", db.handle_config)
+    session = fake_session("player@example.com")
+    if not request.node.get_closest_marker("signed_out"):
+        context.add_init_script(
+            f"localStorage.setItem('sb-{PROJECT_REF}-auth-token', {json.dumps(json.dumps(session))})")
     page = context.new_page()
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
