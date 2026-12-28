@@ -25,7 +25,7 @@
   </header>
   <main>
     <p class="subhead" id="subhead"></p>
-    <div id="message"></div>
+    <div id="message" role="status"></div>
     <div id="games"></div>
   </main>
 
@@ -39,7 +39,9 @@
     let teams = {}, games = [], week = null;
     let saved = {};    // picks stored in the database: game_id -> team_id
     let saving = {};   // taps waiting on the database: game_id -> team_id
+    let failed = {};   // last tap didn't save: game_id -> team abbreviation
     let queue = {};    // per-game save chain, so quick re-taps save in order
+    let lastTap = {};  // number of the newest tap on each game: game_id -> count
 
     async function init() {
       const me = await startPage(document.querySelector("main"));
@@ -100,17 +102,21 @@
 
     function pickState(game) {
       if (saving[game.id]) return `<span class="pick-state">Saving…</span>`;
+      // Said on the card too: the banner can be scrolled out of view.
+      if (failed[game.id]) {
+        const kept = teams[saved[game.id]]?.abbreviation;
+        return `<span class="pick-state failed">✗ ${esc(failed[game.id])} not saved.</span> ` +
+          (kept ? `<span class="pick-state ok">✓ ${esc(kept)} is still your pick</span>`
+                : `<span class="pick-state todo">No pick yet</span>`);
+      }
       if (saved[game.id]) return `<span class="pick-state ok">✓ Pick saved</span>`;
       if (!isLocked(game)) return `<span class="pick-state todo">No pick yet</span>`;
       return "";
     }
 
     function render() {
-      if (!games.length) {
-        list.innerHTML = "";
-        return;
-      }
-      list.innerHTML = games.map((g) => `
+      const next = document.createElement("div");
+      next.innerHTML = games.map((g) => `
         <div class="game">
           <div class="game-meta"><span>${tipoffLabel(g)}</span><span>${statusLabel(g)}</span></div>
           <div class="teams">
@@ -120,6 +126,20 @@
           </div>
           <div class="game-foot">${pickState(g)}</div>
         </div>`).join("");
+      if (list.children.length !== next.children.length) {
+        list.replaceChildren(...next.children);
+        return;
+      }
+      // Update what changed in place. Replacing the buttons would drop keyboard focus.
+      const parts = ".game-meta, .team-btn, .game-foot";
+      const fresh = next.querySelectorAll(parts);
+      list.querySelectorAll(parts).forEach((el, i) => {
+        if (el.innerHTML !== fresh[i].innerHTML) el.innerHTML = fresh[i].innerHTML;
+        for (const { name, value } of fresh[i].attributes) {
+          if (el.getAttribute(name) !== value) el.setAttribute(name, value);
+        }
+        if (el.disabled && !fresh[i].disabled) el.disabled = false;
+      });
     }
 
     list.addEventListener("click", async (e) => {
@@ -129,6 +149,8 @@
       const teamId = Number(btn.dataset.team);
       if (saved[gameId] === teamId && !saving[gameId]) return;
       saving[gameId] = teamId;
+      delete failed[gameId];
+      const tap = lastTap[gameId] = (lastTap[gameId] || 0) + 1;
       render();
       const abbr = esc((teams[teamId] || {}).abbreviation || "?");
       try {
@@ -136,15 +158,18 @@
           .then(() => rpc("submit_pick", { p_game_id: gameId, p_team_id: teamId }));
         queue[gameId] = save;
         await save;
-        if (saving[gameId] !== teamId) return; // a newer tap on this game is queued
-        saved[gameId] = teamId;
+        saved[gameId] = teamId;  // even with a newer tap queued: it could still fail
+        if (tap !== lastTap[gameId]) return;
         delete saving[gameId];
         const time = new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
         showNotice(msg, `<strong>✓ ${abbr} saved at ${time}.</strong> ${pickedCount()} of ${games.length} picked. ` +
           "Change any pick until tip-off.");
       } catch (err) {
-        if (saving[gameId] === teamId) delete saving[gameId];
-        showNotice(msg, `<strong>${abbr} NOT saved:</strong> ${esc(err.message)}. Your previous pick still stands.`, true);
+        if (tap !== lastTap[gameId]) return; // the newer tap decides what to show
+        delete saving[gameId];
+        failed[gameId] = (teams[teamId] || {}).abbreviation || "?";
+        const still = saved[gameId] ? "Your previous pick still stands." : "You have no pick for this game yet.";
+        showNotice(msg, `<strong>${abbr} NOT saved:</strong> ${esc(err.message)}. ${still}`, true);
       }
       render();
     });

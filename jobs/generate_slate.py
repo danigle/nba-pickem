@@ -107,12 +107,14 @@ def main():
         print("Dry run: nothing written.")
         return
 
+    # slate_generated_at marks the slate as done, and retries skip a done week. So
+    # clear it first and set it last: if anything fails in between, a retry redoes it.
     week = db.upsert("weeks", [{
         "season": season,
         "week_num": week_num,
         "start_date": monday.isoformat(),
         "end_date": sunday.isoformat(),
-        "slate_generated_at": datetime.now(slate.PT).isoformat(),
+        "slate_generated_at": None,
         "slate_inputs": {
             "seed": seed,
             "records_season": records_season,
@@ -130,6 +132,8 @@ def main():
     saved = db.select("slate_games", [("select", "game_id"), ("week_id", f"eq.{week['id']}")])
     if len(saved) != len(chosen):
         raise SystemExit(f"Saved {len(saved)} slate games but chose {len(chosen)}; check the database")
+    db.update("weeks", [("id", f"eq.{week['id']}")],
+              {"slate_generated_at": datetime.now(slate.PT).isoformat()})
     print(f"Saved week {week_num} slate: {len(chosen)} games")
 
 

@@ -1,0 +1,163 @@
+"""Browser tests for site/: the real pages in Chromium, with a fake Supabase.
+
+    pip install -r tests/site/requirements.txt
+    playwright install chromium
+    pytest tests/site
+
+Nothing here reaches the internet: every request that isn't for the local site
+is answered by FakeSupabase or blocked.
+"""
+import functools
+import json
+import os
+import re
+import threading
+import time
+from datetime import datetime, timedelta, timezone
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+import pytest
+from playwright.sync_api import sync_playwright
+
+SITE = Path(__file__).resolve().parents[2] / "site"
+CONFIG = (SITE / "config.js").read_text()
+SUPABASE_URL = re.search(r'supabaseUrl: "([^"]+)"', CONFIG).group(1)
+PROJECT_REF = urlparse(SUPABASE_URL).hostname.split(".")[0]
+
+SAC, BOS, LAL, DEN = 1, 2, 3, 4
+TEAMS = [
+    {"id": SAC, "abbreviation": "SAC", "name": "Kings", "full_name": "Sacramento Kings"},
+    {"id": BOS, "abbreviation": "BOS", "name": "Celtics", "full_name": "Boston Celtics"},
+    {"id": LAL, "abbreviation": "LAL", "name": "Lakers", "full_name": "Los Angeles Lakers"},
+    {"id": DEN, "abbreviation": "DEN", "name": "Nuggets", "full_name": "Denver Nuggets"},
+]
+
+
+class FakeSupabase:
+    """Canned league data. Tests can hold a request open or make it fail.
+
+    hold(name) keeps matching requests waiting until release(name).
+    fail(name) answers them with a 500. Names look like "submit_pick:2" (team id),
+    "weekly_standings:1" or "get_week_picks:1" (week id).
+    """
+
+    def __init__(self):
+        today = datetime.now(timezone.utc).date()
+        self.weeks = [
+            {"id": n, "season": 2026, "week_num": n, "is_test": False,
+             "start_date": str(today - timedelta(days=30 - 7 * n)),
+             "end_date": str(today - timedelta(days=24 - 7 * n))}
+            for n in (1, 2, 3)
+        ]
+        tipoff = (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()
+        self.games = [self.game(10, SAC, BOS, tipoff), self.game(11, LAL, DEN, tipoff)]
+        self.picks = {}
+        self.saves = []       # submit_pick calls the "database" accepted, in order
+        self.failing = set()
+        self.held = {}        # name -> routes waiting for release()
+
+    @staticmethod
+    def game(game_id, away, home, tipoff):
+        return {"id": game_id, "season": 2026, "away_team_id": away, "home_team_id": home,
+                "away_score": None, "home_score": None, "tipoff_utc": tipoff, "status": "scheduled"}
+
+    def hold(self, name):
+        self.held[name] = []
+
+    def fail(self, name):
+        self.failing.add(name)
+
+    def release(self, name):
+        for route in self.held.pop(name):
+            self.answer(route, name)
+
+    def handle(self, route):
+        name = self.name_of(route.request)
+        if name in self.held:
+            self.held[name].append(route)
+        else:
+            self.answer(route, name)
+
+    @staticmethod
+    def name_of(request):
+        url = urlparse(request.url)
+        resource = url.path.split("/")[-1]
+        body = json.loads(request.post_data or "{}")
+        week = parse_qs(url.query).get("week_id", ["eq."])[0].removeprefix("eq.")
+        key = body.get("p_team_id") or body.get("p_week_id") or week
+        return f"{resource}:{key}" if key else resource
+
+    def answer(self, route, name):
+        if name in self.failing:
+            route.fulfill(status=500, json={"message": "database is down"})
+            return
+        resource, _, key = name.partition(":")
+        if resource == "submit_pick":
+            game_id = json.loads(route.request.post_data)["p_game_id"]
+            self.picks[game_id] = int(key)
+            self.saves.append((game_id, int(key)))
+        # Weeks are recognizable: standings name the week, and Daniel's Weekly Picks
+        # points are 1 in week 1, 2 in week 2 and 0 in week 3.
+        correct = {"1": self.games[:1], "2": self.games[:2]}.get(key, [])
+        data = {
+            "get_me": [{"display_name": "Daniel", "must_change_password": False}],
+            "teams": TEAMS,
+            "weeks": self.weeks,
+            "players_public": [{"id": 1, "display_name": "Daniel"}],
+            "season_standings": [{"display_name": "Daniel", "points": 50}],
+            "weekly_standings": [{"display_name": f"Leader of week {key}", "points": 1}],
+            "slate_games": [{"game_id": g["id"]} for g in self.games],
+            "games": self.games,
+            "get_my_picks": [{"game_id": g, "picked_team_id": t} for g, t in self.picks.items()],
+            "get_week_picks": [{"player_id": 1, "game_id": g["id"], "is_correct": True,
+                                "picked_team_id": g["away_team_id"]} for g in correct],
+        }
+        route.fulfill(json=data.get(resource))
+
+
+class QuietHandler(SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+
+@pytest.fixture(scope="session")
+def site_url():
+    server = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(QuietHandler, directory=str(SITE)))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{server.server_port}"
+    server.shutdown()
+
+
+@pytest.fixture(scope="session")
+def browser():
+    with sync_playwright() as p:
+        # CHROMIUM_PATH: use a Chromium that's already on the machine.
+        browser = p.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH"))
+        yield browser
+        browser.close()
+
+
+@pytest.fixture
+def db():
+    return FakeSupabase()
+
+
+@pytest.fixture
+def page(browser, site_url, db):
+    """A signed-in player's tab. Use page.goto("/index.html")."""
+    context = browser.new_context(base_url=site_url, viewport={"width": 375, "height": 800})
+    context.route(lambda url: not url.startswith(site_url), lambda route: route.abort())
+    context.route(f"{SUPABASE_URL}/rest/v1/**", db.handle)
+    session = {"access_token": "fake", "refresh_token": "fake", "token_type": "bearer",
+               "expires_in": 86400, "expires_at": int(time.time()) + 86400,
+               "user": {"id": "u1", "email": "player@example.com"}}
+    context.add_init_script(
+        f"localStorage.setItem('sb-{PROJECT_REF}-auth-token', {json.dumps(json.dumps(session))})")
+    page = context.new_page()
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    yield page
+    context.close()
+    assert not errors, f"uncaught errors on the page: {errors}"

@@ -132,3 +132,12 @@ tokens, emails or account ids**, and only picks for games that had already tippe
 pip install -r jobs/requirements-dev.txt
 pytest
 ```
+
+- **Site tests** (`tests/site/`) run the real pages in Chromium with a fake Supabase, so they never
+  touch real data: saving picks, changing weeks, keyboard focus and announcements.
+
+```
+pip install -r tests/site/requirements.txt
+playwright install chromium
+pytest tests/site
+```

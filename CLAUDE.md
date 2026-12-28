@@ -37,7 +37,7 @@ See README.md for the full setup steps.
 - **Scoring:** 1 point per correct pick
 - **Lock:** each pick locks at that game's tip-off
 - **Pick edits:** players may change a pick any time until that game's tip-off
-- **Pick flow:** each tap saves instantly (no Submit button). Every game card says "✓ Pick saved", "Saving…" or "No pick yet"; the banner confirms each save with team + time, and a failed save is shown in red with the previous pick kept.
+- **Pick flow:** each tap saves instantly (no Submit button). Every game card says "✓ Pick saved", "Saving…" or "No pick yet"; the banner confirms each save with team + time, and a failed save is shown in red, in the banner and on the game card, with the previous pick kept.
 - **Pick visibility:** other players' picks are hidden until that game locks
 - **Postponed/cancelled games:** voided — no point, no penalty
 - **Reminders:** manual (group text) for V1
@@ -164,4 +164,4 @@ Spreads, confidence points, tiebreakers, chat, native app, multiple leagues, pub
 - Owner: Daniel. Comfortable with SQL and Python; prefers direct, concise explanations.
 - Keep code simple and readable over clever.
 - Ask before adding dependencies or anything that could cost money.
-- Approved dependencies: `requests` (Python jobs), `pytest` (dev only). Front end uses plain `fetch()`; no JS libraries except the approved ones: Umami's tag and supabase-js (for accounts).
+- Approved dependencies: `requests` (Python jobs), `pytest` (dev only), `playwright` (dev only, browser tests in `tests/site/`). Front end uses plain `fetch()`; no JS libraries except the approved ones: Umami's tag and supabase-js (for accounts).
