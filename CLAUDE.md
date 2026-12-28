@@ -32,7 +32,7 @@ See README.md for the full setup steps.
 - **Games:** regular season only. No preseason, Play-In, playoffs, or NBA Cup Final (the Cup Final doesn't count toward NBA standings either).
 - **Week:** Monday–Sunday (use America/Los_Angeles for week boundaries)
 - **Slate window:** only games tipping off Thu 00:00 – Sun 23:59 America/Los_Angeles. Mon–Wed is the pick window (football pick'em rhythm).
-- **Slate size:** 7 games per week (fewer if the pool can't supply 7; see Slate Selection Rules)
+- **Slate size:** set by the commissioner on the League settings page, 1–10 (7 by default; fewer if the pool can't supply 7; see Slate Selection Rules)
 - **Pick type:** straight-up winner only (no spreads, no confidence points)
 - **Scoring:** 1 point per correct pick
 - **Lock:** each pick locks at that game's tip-off
@@ -51,14 +51,14 @@ See README.md for the full setup steps.
 - **Results:** correct = green fill + **✓**, wrong = rose fill + **✗**, dark text on both. Never color alone.
 - **Background:** subtle hexagon pattern (stroke `rgba(147,160,184,0.08)`) behind cards only.
 - **Standings:** points bar sized to the leader, leader stripe + bold, "Back" column (points behind the leader). Season and weekly tables.
-- **Weekly Picks:** players are rows (league can grow to 10–12+), games are columns (≤7). Player name + weekly Pts are pinned; games scroll sideways on phones. Rows sorted by the week's points, then name. Names are never truncated: the name column fits the longest name. Game headers are compact (small matchup + score/time).
+- **Weekly Picks:** players are rows (league can grow to 10–12+), games are columns (≤10). Player name + weekly Pts are pinned; games scroll sideways on phones. Rows sorted by the week's points, then name. Names are never truncated: the name column fits the longest name. Game headers are compact (small matchup + score/time).
 - **Accessibility (ADA, standing rule):** the site must meet **WCAG 2.2 AA**. Every change is checked before shipping:
   - every text/background pair meets 4.5:1 (3:1 for large text and UI borders); never color alone
   - everything works by keyboard with a visible focus outline; scrollable tables are focusable regions
   - every form field has a real `<label>` and the right `autocomplete` (`email`, `current-password`, `new-password`); errors are written out and announced (`role="alert"`); paste and password managers are never blocked
   - tap targets at least 24×24px; pages work at 320px wide and 200% zoom without sideways page scroll
   - automated scan: axe-core (WCAG 2.0–2.2 A/AA rules) at 375px and 1280px reports 0 violations, plus a manual keyboard pass
-- Title stays "NBA Pick'em" for now.
+- The header shows the league name from League settings (default "NBA Pick'em"); browser tab titles and the sign-in page stay "NBA Pick'em".
 
 ## Slate Selection Rules
 1. Pull all eligible regular-season games tipping off Thu–Sun (PT) of the week
@@ -109,6 +109,7 @@ Daniel can add his own rules and favoritism. Preferences live in a versioned con
 - **Runner pinned to `ubuntu-24.04`:** `ubuntu-latest` moves to Ubuntu 26 starting Oct 19 2026 (launch day). Upgrade deliberately, off-peak.
 - **Live scores:** `live_scores.py` runs every 30 min Thu–Mon UTC, refreshes only dates with unfinished games that tipped off in the last 36 h (wide because GitHub starts runs hours late), and makes no API calls otherwise. Its own concurrency group, so it never bumps the daily/Monday jobs.
 - **Backups:** weekly to the public `backups` branch via `jobs/backup.py`: no tokens, only picks for games that have tipped off, no test data. Restore steps are in the README.
+- **New tables need explicit grants**, including for `service_role` (the Python jobs): since Oct 30 2026 Supabase no longer grants them by default.
 - **Database tests:** `supabase/tests/security_test.sql` runs in CI after the migrations. Any change to migrations must keep it passing; add a case for any new rule.
 - **Umami analytics:** the tag must keep `data-exclude-search="true"` and `data-exclude-hash="true"`, or tokens in URLs (old `?t=…` links, auth codes) end up in Umami's recorded URLs and referrers. `data-domains` limits tracking to `nba-pickem.dackie.com`.
 - **Third-party scripts:** only Umami's tag and supabase-js (vendored and version-pinned in `site/vendor/`, MIT license alongside). Upgrade supabase-js deliberately: replace the file, update the three `<script>` tags, re-run the accounts checks.
@@ -120,11 +121,12 @@ Daniel can add his own rules and favoritism. Preferences live in a versioned con
   - status: scheduled | in_progress | final | postponed; game_type: regular | preseason | postseason | cup_final
 - `weeks` (season, week_num, start_date, end_date, slate_generated_at, slate_inputs jsonb, is_test)
 - `slate_games` (week_id, game_id)
+- `leagues` (name, slate_size, commissioner_id → players) — one row for now; read and changed only through `get_league()` / `update_league()`
 - `players` (display_name, user_id → auth.users, must_change_password, access_token [unused after the cutover]) — readable by no API role
 - `picks` (player_id, game_id, picked_team_id, created_at, updated_at) — PK(player_id, game_id); never readable by anon
 - views: `players_public`, `team_records`, `pick_results` (internal), `weekly_standings`, `season_standings`
 - functions (the only way the site touches picks): `get_me()`, `submit_pick(game_id, team_id)`, `get_my_picks(week_id)`, `get_week_picks(week_id)`, `password_changed()`; internal: `save_pick`, `current_player_id`; commissioner (SQL editor): `link_account`, `reset_password`
-- migrations: 001–004 V1; 005 accounts (alongside private links); 006 cutover (drops the link functions; everything members only); 007 `reset_password()` also ends the player's sessions
+- migrations: 001–004 V1; 005 accounts (alongside private links); 006 cutover (drops the link functions; everything members only); 007 `reset_password()` also ends the player's sessions; 008 `leagues` + League settings page
 - Test data: season 0, negative game ids, is_test = true (`jobs/fake_week.py wipe` removes it)
 
 ## Build Order

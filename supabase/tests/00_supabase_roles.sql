@@ -1,7 +1,8 @@
 -- CI only: the parts of Supabase the migrations rely on, so they run on plain Postgres.
 create role anon nologin;
 create role authenticated nologin;
-grant usage on schema public to anon, authenticated;
+create role service_role nologin bypassrls;  -- the Python jobs
+grant usage on schema public to anon, authenticated, service_role;
 
 -- Like Supabase: new tables and functions in public are granted to the API roles
 -- by default, so a migration that forgets to lock something down fails the tests.

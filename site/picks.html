@@ -90,7 +90,7 @@
       const byKey = Object.fromEntries(picks.map((p) => [`${p.player_id}:${p.game_id}`, p]));
       const abbr = (id) => esc((teams[id] || {}).abbreviation || "?");
 
-      // Players are rows (the league can grow), games are columns (7 at most).
+      // Players are rows (the league can grow), games are columns (10 at most).
       const points = (p) => games.filter((g) => byKey[`${p.id}:${g.id}`]?.is_correct === true).length;
       const ranked = players
         .map((p) => ({ ...p, pts: points(p) }))
