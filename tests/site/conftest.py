@@ -54,6 +54,7 @@ class FakeSupabase:
         tipoff = (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()
         self.games = [self.game(10, SAC, BOS, tipoff), self.game(11, LAL, DEN, tipoff)]
         self.league = {"league_id": 1, "name": "NBA Pick'em", "slate_size": 7, "is_commissioner": False}
+        self.me = {"display_name": "Daniel", "must_change_password": False}
         self.picks = {}
         self.saves = []       # submit_pick calls the "database" accepted, in order
         self.failing = set()
@@ -102,15 +103,22 @@ class FakeSupabase:
         if resource == "update_league":
             args = json.loads(route.request.post_data)
             self.league |= {"name": args["p_name"], "slate_size": args["p_slate_size"]}
+        if resource == "change_name":
+            name = json.loads(route.request.post_data)["p_name"]
+            if name.lower() == "matt":
+                route.fulfill(status=400, json={"message": "Another player already has that name"})
+                return
+            self.me["display_name"] = " ".join(name.split())
         # Weeks are recognizable: standings name the week, and Daniel's Weekly Picks
         # points are 1 in week 1, 2 in week 2 and 0 in week 3.
         correct = {"1": self.games[:1], "2": self.games[:2]}.get(key, [])
         data = {
-            "get_me": [{"display_name": "Daniel", "must_change_password": False}],
+            "get_me": [self.me] if self.me else [],
+            "change_name": self.me and self.me["display_name"],
             "get_league": [self.league],
             "teams": TEAMS,
             "weeks": self.weeks,
-            "players_public": [{"id": 1, "display_name": "Daniel"}],
+            "players_public": [{"id": 1, "display_name": self.me["display_name"] if self.me else "Daniel"}],
             "season_standings": [{"display_name": "Daniel", "points": 50}],
             "weekly_standings": [{"display_name": f"Leader of week {key}", "points": 1}],
             "slate_games": [{"game_id": g["id"]} for g in self.games],
