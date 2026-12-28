@@ -1,7 +1,7 @@
 """Refresh scores for games that are on now (or just finished).
 
-Runs every 30 minutes on game nights so results show up the same night
-instead of after the next morning's full refresh. Does nothing (and makes no
+Runs every 30 minutes on game nights so results show up sooner
+than after the next morning's full refresh. Does nothing (and makes no
 balldontlie calls) when no game is in its live window.
 
     python jobs/live_scores.py
@@ -13,7 +13,9 @@ from bdl import BallDontLie
 from db import Supabase
 from ingest_schedule import build_rows, load_team_ids
 
-LIVE_WINDOW = timedelta(hours=6)  # tip-off up to 6h ago and not final yet
+# Tip-off up to 36h ago and not final yet. GitHub often starts this job hours
+# late, so a shorter window can close before the next run sees the final score.
+LIVE_WINDOW = timedelta(hours=36)
 
 
 def iso_z(dt):

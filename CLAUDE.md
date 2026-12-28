@@ -107,7 +107,7 @@ Daniel can add his own rules and favoritism. Preferences live in a versioned con
 - **Failure alerts:** the `Failure alert` workflow (workflow_run) watches Daily scores, Weekly slate, Live scores, Weekly backup and Deploy site, and opens/comments on an issue @mentioning danigle via `.github/scripts/report-failure.sh`. It runs separately because GitHub sometimes can't start a job at all ("job was not acquired by Runner", Oct 5 2026), and an in-job alert step can't fire then.
 - **Monday slate retries:** Weekly slate runs Mon 08:37, 10:37, 13:37, 19:37 and Tue 13:37 UTC (Dec 2026: starts ran up to ~21 h late); generation is idempotent (an existing slate means success, nothing to do), so retries are safe.
 - **Runner pinned to `ubuntu-24.04`:** `ubuntu-latest` moves to Ubuntu 26 starting Oct 19 2026 (launch day). Upgrade deliberately, off-peak.
-- **Live scores:** `live_scores.py` runs every 30 min Thu–Mon UTC, refreshes only dates with games in their live window, and makes no API calls otherwise. Its own concurrency group, so it never bumps the daily/Monday jobs.
+- **Live scores:** `live_scores.py` runs every 30 min Thu–Mon UTC, refreshes only dates with unfinished games that tipped off in the last 36 h (wide because GitHub starts runs hours late), and makes no API calls otherwise. Its own concurrency group, so it never bumps the daily/Monday jobs.
 - **Backups:** weekly to the public `backups` branch via `jobs/backup.py`: no tokens, only picks for games that have tipped off, no test data. Restore steps are in the README.
 - **Database tests:** `supabase/tests/security_test.sql` runs in CI after the migrations. Any change to migrations must keep it passing; add a case for any new rule.
 - **Umami analytics:** the tag must keep `data-exclude-search="true"` and `data-exclude-hash="true"`, or tokens in URLs (old `?t=…` links, auth codes) end up in Umami's recorded URLs and referrers. `data-domains` limits tracking to `nba-pickem.dackie.com`.
@@ -124,7 +124,7 @@ Daniel can add his own rules and favoritism. Preferences live in a versioned con
 - `picks` (player_id, game_id, picked_team_id, created_at, updated_at) — PK(player_id, game_id); never readable by anon
 - views: `players_public`, `team_records`, `pick_results` (internal), `weekly_standings`, `season_standings`
 - functions (the only way the site touches picks): `get_me()`, `submit_pick(game_id, team_id)`, `get_my_picks(week_id)`, `get_week_picks(week_id)`, `password_changed()`; internal: `save_pick`, `current_player_id`; commissioner (SQL editor): `link_account`, `reset_password`
-- migrations: 001–004 V1; 005 accounts (alongside private links); 006 cutover (drops the link functions; everything members only)
+- migrations: 001–004 V1; 005 accounts (alongside private links); 006 cutover (drops the link functions; everything members only); 007 `reset_password()` also ends the player's sessions
 - Test data: season 0, negative game ids, is_test = true (`jobs/fake_week.py wipe` removes it)
 
 ## Build Order
