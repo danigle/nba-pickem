@@ -17,7 +17,8 @@ jobs:
 
   database:
     # Runs the migrations on a clean Postgres 16, then the security tests:
-    # pick locks, hidden picks, token privacy, scoring.
+    # pick locks, hidden picks, token privacy, scoring; then accounts (005) and
+    # the cutover to accounts only (006).
     runs-on: ubuntu-24.04
     services:
       postgres:
@@ -41,4 +42,8 @@ jobs:
             -f supabase/migrations/002_views.sql \
             -f supabase/migrations/003_functions.sql \
             -f supabase/migrations/004_security.sql \
-            -f supabase/tests/security_test.sql
+            -f supabase/migrations/005_accounts.sql \
+            -f supabase/tests/security_test.sql \
+            -f supabase/tests/accounts_test.sql \
+            -f supabase/migrations/006_cutover.sql \
+            -f supabase/tests/cutover_test.sql

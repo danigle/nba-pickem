@@ -1,8 +1,8 @@
 """Load a backup (from the `backups` branch) into a fresh database.
 
 Run AFTER the migrations and `load-data` (picks and slates reference games).
-Players get new access tokens, so send everyone a new link afterwards
-(`python jobs/make_player.py --list`).
+Accounts live in Supabase Auth, not in the backup: in a new project, recreate
+each player's account and run link_account() for them (README → Accounts).
 
     git fetch origin backups && git worktree add /tmp/bk origin/backups
     python jobs/restore.py --dir /tmp/bk

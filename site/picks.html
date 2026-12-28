@@ -7,13 +7,16 @@
   <meta name="theme-color" content="#141b2d">
   <title>Weekly Picks · NBA Pick'em</title>
   <link rel="stylesheet" href="style.css">
-  <!-- Umami analytics. data-exclude-search keeps the ?t= player token out of
-       recorded URLs and referrers; never remove it. -->
-  <script defer src="https://cloud.umami.is/script.js" data-website-id="4d8ccc58-86e2-4606-b4e5-d0b2fccf5b35" data-domains="nba-pickem.dackie.com" data-exclude-search="true"></script>
+  <!-- Umami analytics. data-exclude-search and data-exclude-hash keep tokens in
+       URLs (old ?t= links, sign-in codes) out of recorded URLs and referrers; never remove them. -->
+  <script defer src="https://cloud.umami.is/script.js" data-website-id="4d8ccc58-86e2-4606-b4e5-d0b2fccf5b35" data-domains="nba-pickem.dackie.com" data-exclude-search="true" data-exclude-hash="true"></script>
 </head>
 <body>
   <header>
-    <h1>🏀 NBA Pick'em</h1>
+    <div class="head-row">
+      <h1>🏀 NBA Pick'em</h1>
+      <div class="account" id="account"></div>
+    </div>
     <nav>
       <a href="index.html">My Picks</a>
       <a href="picks.html" class="active">Weekly Picks</a>
@@ -28,6 +31,7 @@
   </main>
 
   <script src="config.js"></script>
+  <script src="vendor/supabase-js-2.120.0.js"></script>
   <script src="app.js"></script>
   <script>
     const msg = document.getElementById("message");
@@ -36,7 +40,7 @@
     let teams = {}, players = [], weeks = [];
 
     async function init() {
-      if (!requireConfig(msg)) return;
+      if (!(await startPage(document.querySelector("main")))) return;
       try {
         [teams, players, weeks] = await Promise.all([loadTeams(), loadPlayers(), loadWeeks()]);
         const current = currentWeek(weeks);

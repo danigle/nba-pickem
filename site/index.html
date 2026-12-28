@@ -7,13 +7,16 @@
   <meta name="theme-color" content="#141b2d">
   <title>My Picks · NBA Pick'em</title>
   <link rel="stylesheet" href="style.css">
-  <!-- Umami analytics. data-exclude-search keeps the ?t= player token out of
-       recorded URLs and referrers; never remove it. -->
-  <script defer src="https://cloud.umami.is/script.js" data-website-id="4d8ccc58-86e2-4606-b4e5-d0b2fccf5b35" data-domains="nba-pickem.dackie.com" data-exclude-search="true"></script>
+  <!-- Umami analytics. data-exclude-search and data-exclude-hash keep tokens in
+       URLs (old ?t= links, sign-in codes) out of recorded URLs and referrers; never remove them. -->
+  <script defer src="https://cloud.umami.is/script.js" data-website-id="4d8ccc58-86e2-4606-b4e5-d0b2fccf5b35" data-domains="nba-pickem.dackie.com" data-exclude-search="true" data-exclude-hash="true"></script>
 </head>
 <body>
   <header>
-    <h1>🏀 NBA Pick'em</h1>
+    <div class="head-row">
+      <h1>🏀 NBA Pick'em</h1>
+      <div class="account" id="account"></div>
+    </div>
     <nav>
       <a href="index.html" class="active">My Picks</a>
       <a href="picks.html">Weekly Picks</a>
@@ -27,9 +30,9 @@
   </main>
 
   <script src="config.js"></script>
+  <script src="vendor/supabase-js-2.120.0.js"></script>
   <script src="app.js"></script>
   <script>
-    const token = getToken();
     const msg = document.getElementById("message");
     const list = document.getElementById("games");
     const subhead = document.getElementById("subhead");
@@ -39,17 +42,9 @@
     let queue = {};    // per-game save chain, so quick re-taps save in order
 
     async function init() {
-      if (!requireConfig(msg)) return;
-      if (!token) {
-        showNotice(msg, "Open the private link you were sent to make picks. You can still see <a href='picks.html'>Weekly Picks</a> and <a href='standings.html'>Standings</a>.");
-        return;
-      }
+      const me = await startPage(document.querySelector("main"));
+      if (!me) return;
       try {
-        const [me] = await rpc("get_me", { p_token: token });
-        if (!me) {
-          showNotice(msg, "That link isn't valid. Ask the commissioner for yours.", true);
-          return;
-        }
         [teams, week] = await Promise.all([loadTeams(), loadWeeks().then(currentWeek)]);
         if (!week) {
           subhead.textContent = `Hi, ${me.display_name}.`;
@@ -68,7 +63,7 @@
     }
 
     async function refreshPicks() {
-      const rows = await rpc("get_my_picks", { p_token: token, p_week_id: week.id });
+      const rows = await rpc("get_my_picks", { p_week_id: week.id });
       saved = Object.fromEntries(rows.map((r) => [r.game_id, r.picked_team_id]));
     }
 
@@ -138,7 +133,7 @@
       const abbr = esc((teams[teamId] || {}).abbreviation || "?");
       try {
         const save = (queue[gameId] || Promise.resolve()).catch(() => {})
-          .then(() => rpc("submit_pick", { p_token: token, p_game_id: gameId, p_team_id: teamId }));
+          .then(() => rpc("submit_pick", { p_game_id: gameId, p_team_id: teamId }));
         queue[gameId] = save;
         await save;
         if (saving[gameId] !== teamId) return; // a newer tap on this game is queued

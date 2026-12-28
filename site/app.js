@@ -1,4 +1,4 @@
-// Shared helpers for all pages. Plain JS, no libraries.
+// Shared helpers for all pages. Plain JS; the one library is supabase-js, for accounts.
 
 const CFG = window.PICKEM_CONFIG || {};
 const TZ = "America/Los_Angeles";
@@ -7,10 +7,16 @@ function isConfigured() {
   return CFG.supabaseUrl && !CFG.supabaseUrl.includes("YOUR-PROJECT");
 }
 
+// supabase-js handles sign-in and keeps the session fresh; data requests below
+// stay plain fetch() and carry the signed-in player's session.
+const sb = isConfigured() ? supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey) : null;
+
 async function api(path, options = {}) {
   const headers = { apikey: CFG.supabaseAnonKey, "Content-Type": "application/json" };
+  const { data } = await sb.auth.getSession();
+  if (data.session) headers.Authorization = `Bearer ${data.session.access_token}`;
   // Legacy anon keys are JWTs and also go in Authorization. New sb_publishable_ keys don't.
-  if (!CFG.supabaseAnonKey.startsWith("sb_")) headers.Authorization = `Bearer ${CFG.supabaseAnonKey}`;
+  else if (!CFG.supabaseAnonKey.startsWith("sb_")) headers.Authorization = `Bearer ${CFG.supabaseAnonKey}`;
   const res = await fetch(`${CFG.supabaseUrl}/rest/v1/${path}`, { ...options, headers });
   const text = await res.text();
   const body = text ? JSON.parse(text) : null;
@@ -22,16 +28,212 @@ function rpc(name, args) {
   return api(`rpc/${name}`, { method: "POST", body: JSON.stringify(args) });
 }
 
-// ---------- Player token (from ?t=, remembered on this device) ----------
+// ---------- Accounts ----------
+// Members only: every page calls startPage() first. It resolves to the signed-in
+// player, or null when it showed a sign-in or password form instead.
 
-function getToken() {
-  const fromUrl = new URLSearchParams(location.search).get("t");
-  try {
-    if (fromUrl) localStorage.setItem("pickem_token", fromUrl);
-    return fromUrl || localStorage.getItem("pickem_token");
-  } catch {
-    return fromUrl;
+async function startPage(main) {
+  if (!isConfigured()) {
+    showNotice(main, "<strong>Not connected yet.</strong> The database is still being set up. Check back soon.");
+    return null;
   }
+  const oldLink = retireOldLink();
+  const { data } = await sb.auth.getSession();
+  if (!data.session) {
+    showSignIn(main, oldLink);
+    return null;
+  }
+  let me;
+  try {
+    [me] = await rpc("get_me", {});
+  } catch (e) {
+    showNotice(main, `Couldn't load your account: ${esc(e.message)}`, true);
+    return null;
+  }
+  showAccountMenu(me ? me.display_name : data.session.user.email);
+  if (!me) {
+    showNotice(main, "This account isn't set up for the league yet. Text Daniel.", true);
+    return null;
+  }
+  if (me.must_change_password) {
+    showPasswordForm(main, true);
+    return null;
+  }
+  return me;
+}
+
+// Private links (?t=…) were retired at the cutover. Drop any old token from the
+// address bar and this device; returns true if there was one.
+function retireOldLink() {
+  const params = new URLSearchParams(location.search);
+  let had = params.has("t");
+  try {
+    if (localStorage.getItem("pickem_token")) had = true;
+    localStorage.removeItem("pickem_token");
+  } catch { /* storage blocked: nothing to clear */ }
+  if (params.has("t")) {
+    params.delete("t");
+    const query = params.toString();
+    history.replaceState(null, "", location.pathname + (query ? `?${query}` : "") + location.hash);
+  }
+  return had;
+}
+
+function showSignIn(main, oldLink) {
+  document.title = "Sign in · NBA Pick'em";
+  main.innerHTML = `
+    ${oldLink ? `<div class="notice"><strong>Private links have been retired.</strong> Sign in with your email instead.
+      Your picks and points are all still here. No password yet? Text Daniel.</div>` : ""}
+    <div id="form-error" role="alert"></div>
+    <form class="card" id="signin" novalidate>
+      <h2>Sign in</h2>
+      <label for="email">Email</label>
+      <input id="email" name="email" type="email" autocomplete="email" inputmode="email"
+             autocapitalize="none" spellcheck="false">
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" autocomplete="current-password">
+      <button class="btn" type="submit">Sign in</button>
+      <p class="help">Forgot your password? Text Daniel for a new one.<br>New here? Ask Daniel for an invite.</p>
+    </form>`;
+  const form = main.querySelector("#signin");
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const email = form.email.value.trim();
+    const password = form.password.value;
+    if (!email || !password) {
+      formError(main, "Enter your email and password.", email ? form.password : form.email);
+      return;
+    }
+    setBusy(form, "Signing in…");
+    const { error } = await sb.auth.signInWithPassword({ email, password });
+    if (error) {
+      setBusy(form, null);
+      formError(main, /invalid login credentials/i.test(error.message)
+        ? "<strong>Wrong email or password.</strong> Try again, or text Daniel for a reset."
+        : `Couldn't sign in: ${esc(error.message)}`, form.password);
+      return;
+    }
+    location.reload();
+  });
+}
+
+// required: first sign-in or after a reset (no way around it); otherwise
+// "Change password" from the account menu.
+async function showPasswordForm(main, required) {
+  const { data } = await sb.auth.getSession();
+  const email = data.session?.user.email || "";
+  document.title = `${required ? "Set" : "Change"} your password · NBA Pick'em`;
+  main.innerHTML = `
+    ${required ? `<div class="notice"><strong>Welcome!</strong> You signed in with a temporary password.
+      Choose your own to continue.</div>` : ""}
+    <div id="form-error" role="alert"></div>
+    <form class="card" id="setpw" novalidate>
+      <h2>${required ? "Set" : "Change"} your password</h2>
+      <input type="email" name="username" autocomplete="username" value="${esc(email)}" hidden>
+      <label for="new-password">New password</label>
+      <input id="new-password" name="password" type="password" autocomplete="new-password" aria-describedby="pw-hint">
+      <p class="hint" id="pw-hint">At least 8 characters.</p>
+      <label for="confirm-password">Confirm password</label>
+      <input id="confirm-password" name="confirm" type="password" autocomplete="new-password">
+      <button class="btn" type="submit">Save password</button>
+      ${required ? "" : `<button class="btn secondary" type="button" id="cancel">Cancel</button>`}
+    </form>`;
+  const form = main.querySelector("#setpw");
+  main.querySelector("#cancel")?.addEventListener("click", () => location.reload());
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const password = form.password.value;
+    if (password.length < 8) {
+      formError(main, "Your password needs at least 8 characters.", form.password);
+      return;
+    }
+    if (password !== form.confirm.value) {
+      formError(main, "The two passwords don't match.", form.confirm);
+      return;
+    }
+    setBusy(form, "Saving…");
+    const { error } = await sb.auth.updateUser({ password });
+    if (error) {
+      setBusy(form, null);
+      formError(main, `Password not saved: ${esc(error.message)}`, form.password);
+      return;
+    }
+    try {
+      await rpc("password_changed", {});
+    } catch { /* the password itself is saved; worst case the form shows again */ }
+    document.title = "Password saved · NBA Pick'em";
+    main.innerHTML = `<div class="notice" role="status"><strong>✓ Password saved.</strong>
+      Use it next time you sign in.</div>
+      <a class="btn" href="${esc(location.pathname.split("/").pop() || "index.html")}">Continue</a>`;
+  });
+}
+
+function showAccountMenu(label) {
+  const box = document.getElementById("account");
+  if (!box) return;
+  box.innerHTML = `
+    <button type="button" class="account-btn" aria-expanded="false" aria-controls="account-menu">
+      <span class="sr-only">Account menu: </span>${esc(label)} <span aria-hidden="true">▾</span>
+    </button>
+    <div class="menu-list" id="account-menu" hidden>
+      <button type="button" data-action="password">Change password</button>
+      <button type="button" data-action="signout">Sign out</button>
+    </div>`;
+  const button = box.querySelector(".account-btn");
+  const menu = box.querySelector(".menu-list");
+  const setOpen = (open) => {
+    menu.hidden = !open;
+    button.setAttribute("aria-expanded", String(open));
+  };
+  button.addEventListener("click", () => {
+    setOpen(menu.hidden);
+    if (!menu.hidden) menu.querySelector("button").focus();
+  });
+  box.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !menu.hidden) {
+      setOpen(false);
+      button.focus();
+    }
+  });
+  box.addEventListener("focusout", (e) => {
+    if (!box.contains(e.relatedTarget)) setOpen(false);
+  });
+  // A press must not move focus first: Safari would blur the menu, close it via
+  // focusout, and the click would land on nothing.
+  box.addEventListener("mousedown", (e) => e.preventDefault());
+  document.addEventListener("click", (e) => {
+    if (!box.contains(e.target)) setOpen(false);
+  });
+  menu.addEventListener("click", async (e) => {
+    const action = e.target.closest("button")?.dataset.action;
+    if (action === "signout") {
+      await sb.auth.signOut({ scope: "local" });  // this device only
+      location.href = "index.html";
+    } else if (action === "password") {
+      setOpen(false);
+      showPasswordForm(document.querySelector("main"), false);
+    }
+  });
+}
+
+// Show a form error (announced by screen readers via role="alert") and move
+// focus to the field to fix.
+function formError(main, html, field) {
+  showNotice(main.querySelector("#form-error"), html, true);
+  main.querySelectorAll("input").forEach((i) => i.removeAttribute("aria-invalid"));
+  if (field) {
+    field.setAttribute("aria-invalid", "true");
+    field.focus();
+  }
+}
+
+// Disable the form while it's working (label = button text), or restore it (null).
+function setBusy(form, label) {
+  const button = form.querySelector("button[type=submit]");
+  button.dataset.label ??= button.textContent;
+  button.disabled = Boolean(label);
+  button.textContent = label || button.dataset.label;
+  form.setAttribute("aria-busy", String(Boolean(label)));
 }
 
 // ---------- Data ----------
@@ -108,13 +310,6 @@ function esc(s) {
 
 function showNotice(el, html, isError = false) {
   el.innerHTML = `<div class="notice${isError ? " error" : ""}">${html}</div>`;
-}
-
-// Returns false (and shows a notice) if the site isn't wired to Supabase yet.
-function requireConfig(el) {
-  if (isConfigured()) return true;
-  showNotice(el, "<strong>Not connected yet.</strong> The database is still being set up. Check back soon.");
-  return false;
 }
 
 function rankRows(rows) {

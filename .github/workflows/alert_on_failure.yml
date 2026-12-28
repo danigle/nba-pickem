@@ -1,6 +1,6 @@
 name: Failure alert
 
-# Watches the scheduled jobs and opens (or comments on) an issue that
+# Watches the scheduled jobs and site deploys, and opens (or comments on) an issue that
 # @mentions the commissioner when one fails. Runs separately from the job it
 # watches, so it also catches failures where the job never started (e.g.
 # "The job was not acquired by Runner", Oct 5 2026). Runs cancelled by their
@@ -8,7 +8,7 @@ name: Failure alert
 
 on:
   workflow_run:
-    workflows: ["Daily scores", "Weekly slate", "Live scores", "Weekly backup"]
+    workflows: ["Daily scores", "Weekly slate", "Live scores", "Weekly backup", "Deploy site"]
     types: [completed]
 
 permissions:
