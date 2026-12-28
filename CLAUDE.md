@@ -25,7 +25,8 @@ See README.md for the full setup steps.
 - [x] Test data wiped (Dec 18); Matt + Jeff testing on real games (Week 9)
 - [x] Custom domain `nba-pickem.dackie.com` (Dec 18): DNS CNAME → `danigle.github.io`, HTTPS enforced; old `danigle.github.io/nba-pickem/?t=…` links 301 to the new domain with the token kept
 - [x] Accounts cutover (Dec 28): 005 + 006 run, Daniel/Matt/Jeff linked, sign-up disabled; verified from outside: signed-out API reads 401, link functions gone, sign-up refused, live pages axe-clean
-- [ ] December: add the 2026–27 Cup Final id to `cup_final_game_ids` in `jobs/league.toml`
+- [x] 2026–27 Cup Final id 25248214 (SAS @ BOS, Fri Dec 11) in `cup_final_game_ids` (Dec 28; it wasn't on a slate)
+- [ ] Next December: add the 2027–28 Cup Final id as soon as the matchup is set; it can land on a Thu–Sun slate day
 
 ## Locked Decisions
 - **Games:** regular season only. No preseason, Play-In, playoffs, or NBA Cup Final (the Cup Final doesn't count toward NBA standings either).
