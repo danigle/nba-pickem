@@ -11,15 +11,15 @@ The project brief and rules are in [`CLAUDE.md`](CLAUDE.md).
 | `jobs/` | Python jobs: load teams and games, generate slates, add players, fake test weeks |
 | `jobs/league.toml` | Season settings (season, week 1 Monday, site URL, Cup Final ids) |
 | `jobs/slate_prefs.toml` | Commissioner preferences (Kings 2.0, Lakers 0, …) |
-| `site/` | Static website: My Picks, Weekly Picks, Standings, League settings |
+| `site/` | Static website: My Picks, Weekly Picks, Standings, My leagues, League settings, Join |
 | `.github/workflows/` | Daily scores, Monday slate, Pages deploy, tests |
 
 ## Setup (one time)
 
 ### Supabase (~15 min)
 1. Sign up at supabase.com → **New project**. Free plan; region **West US**; save the database password in your password manager. Leave the Data API enabled.
-2. **SQL Editor → New query:** paste and **Run** each file in `supabase/migrations/`, in order: `001` → `002` → `003` → `004` → `005` → `006` → `007` → `008` → `009` → `010`. Each should say "Success. No rows returned." (A live league that predates accounts runs `005` and `006` as part of the [cutover](#cutover-to-accounts-one-time).)
-3. **Check:** Table Editor lists 8 tables, none flagged "RLS disabled". (RLS is switched on by `004`; nothing to toggle by hand.) Security Advisor may flag the views as "Security Definer View". That's intentional: it's how the views show standings without exposing tokens.
+2. **SQL Editor → New query:** paste and **Run** each file in `supabase/migrations/`, in order: `001` → `002` → `003` → `004` → `005` → `006` → `007` → `008` → `009` → `010` → `011`. Each should say "Success. No rows returned." (A live league that predates accounts runs `005` and `006` as part of the [cutover](#cutover-to-accounts-one-time).)
+3. **Check:** Table Editor lists 9 tables, none flagged "RLS disabled". (RLS is switched on by `004`; nothing to toggle by hand.) Security Advisor may flag the views as "Security Definer View". That's intentional: it's how the views show standings without exposing tokens.
 4. **Keys:** Project Settings → API Keys. Note the project URL, the **publishable** key (or legacy anon), and the **secret** key (or legacy service_role).
 
 ### GitHub (~10 min)
@@ -98,15 +98,22 @@ after the migrations (or to hand the league over), run this in the SQL editor:
 update leagues set commissioner_id = (select id from players where display_name = 'Daniel') where id = 1;
 ```
 
-## Separate leagues
+## Leagues
 
-Since `010`, each league has its own members, weeks, slates and picks. The site still shows one league,
-and there's no way to create another yet. League 1 is the original: it alone uses
-`jobs/slate_prefs.toml` (`house_league_id` in `jobs/league.toml`), and `link_account()` adds new players to it.
+Each league has its own members, weeks, slates and picks (`010`), and nobody sees into a league they aren't in.
 
+- **Create, switch:** account menu → **My leagues**. The creator is the commissioner. Limits: 3 leagues per
+  commissioner, 20 players per league (`league_limits()` in `011`).
+- **Invite, remove players:** account menu → **League settings**. Each league has one invite link; replacing it, or
+  removing a player, stops the old one working.
+- **New leagues** get their first slate from the next Weekly slate run (Mondays, with retries into Tuesday).
+- **Accounts are still invite only.** Someone who isn't on the site yet needs an account first. To add them without
+  putting them in League 1, pass `false`: `select link_account('Sam', 'sam@example.com', false);`
+  Then they open the invite link.
+- **League 1** is the original: it alone uses `jobs/slate_prefs.toml` (`house_league_id` in `jobs/league.toml`).
 - **Standings in the SQL editor:** read `all_weekly_standings`. `weekly_standings` and `season_standings`
   only show the signed-in player's leagues, so they're empty there.
-- **Keep public sign-up off** until the create-and-join stage is live.
+- **Keep public sign-up off** until the last stage (email, bot check, private backups) is live.
 
 ## Testing with fake games
 
@@ -138,7 +145,7 @@ Each week is a commit, so git history holds every version. Backups are public-sa
 tokens, emails or account ids**, and only picks for games that had already tipped off.
 
 ### Restoring from a backup
-1. Set up a fresh Supabase project and run migrations `001`–`010` (Setup steps 1–3).
+1. Set up a fresh Supabase project and run migrations `001`–`011` (Setup steps 1–3).
 2. Run Admin → `load-data` so the teams and games exist (picks reference them).
 3. Restore (locally, with the three env vars set):
    ```
@@ -148,7 +155,8 @@ tokens, emails or account ids**, and only picks for games that had already tippe
    It loads players → leagues → league_members → weeks → slate_games → picks, keeping ids, then prints three `setval` lines to
    run in the SQL editor so the id counters catch up.
 4. Accounts aren't in the backup (they live in Supabase Auth): **Add a player** for everyone, using
-   their existing names so they keep their picks and points.
+   their existing names so they keep their picks and points. Invite links aren't in the backup either
+   (it's public): each commissioner clicks **Replace link** for a new one.
 
 ## Tests
 
@@ -163,6 +171,7 @@ tokens, emails or account ids**, and only picks for games that had already tippe
   - `league_test.sql`: only the commissioner can change league settings, within the limits
   - `change_name_test.sql`: players change only their own name, and can't copy someone else's
   - `separate_leagues_test.sql`: nobody sees or changes anything in a league they aren't in
+  - `create_and_join_test.sql`: creating, inviting, joining and removing, within the limits
 
 ```
 pip install -r jobs/requirements-dev.txt

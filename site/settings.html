@@ -44,21 +44,27 @@
         showNotice(main, "Only the commissioner can change league settings.");
         return;
       }
-      let latest;
+      let latest, invite, players;
       try {
-        [latest] = await api("weeks?select=week_num,start_date,end_date,slate_generated_at" +
-          "&is_test=eq.false&order=start_date.desc&limit=1");
+        [[latest], invite, players] = await Promise.all([api("weeks?select=week_num,start_date,end_date,slate_generated_at" +
+          `&league_id=eq.${me.league.league_id}` +
+          "&is_test=eq.false&order=start_date.desc&limit=1"),
+          rpc("get_invite", { p_league_id: me.league.league_id }),
+          loadPlayers(me.league.league_id)]);
       } catch (e) {
         showNotice(main, `Couldn't load the league settings: ${esc(e.message)}`, true);
         return;
       }
       showForm(me.league, latest);
+      showInvite(me.league, invite);
+      showPlayers(me, players);
     }
 
     // When a new games-per-week number starts to count.
     function startsNote(latest) {
       const today = todayPT();
       const thisWeekIsSet = latest?.slate_generated_at && latest.start_date <= today && today <= latest.end_date;
+      if (!latest) return "This league's first games are picked on a Monday.";
       if (!thisWeekIsSet) return "A change applies to the next slate that's picked. Slates already posted don't change.";
       const monday = new Date(`${latest.end_date}T12:00:00`);
       monday.setDate(monday.getDate() + 1);
@@ -68,7 +74,11 @@
 
     function showForm(league, latest) {
       const sizes = Array.from({ length: 10 }, (_, i) => i + 1);
+      const created = location.hash === "#new";
+      if (created) history.replaceState(null, "", location.pathname);
       main.innerHTML = `
+        ${created ? `<div class="notice"><strong>✓ ${esc(league.name)} is ready.</strong>
+          <a href="#invite">Share the invite link</a> to bring players in. The first games are picked on a Monday.</div>` : ""}
         <div id="form-error" role="alert"></div>
         <div id="form-status" role="status"></div>
         <form class="card" id="league" novalidate>
@@ -83,7 +93,9 @@
           </select>
           <p class="hint" id="size-hint">${esc(startsNote(latest))} Light weeks can have fewer.</p>
           <button class="btn" type="submit">Save settings</button>
-        </form>`;
+        </form>
+        <section class="card" id="invite" tabindex="-1" aria-labelledby="invite-title"></section>
+        <section class="card" id="players" aria-labelledby="players-title"></section>`;
       const form = main.querySelector("#league");
       const button = form.querySelector("button[type=submit]");
       const status = main.querySelector("#form-status");
@@ -110,6 +122,79 @@
         form.leagueName.value = name;
         showLeagueName(name);
         showNotice(status, `<strong>✓ Settings saved.</strong> ${esc(name)}, ${size} game${size === 1 ? "" : "s"} per week.`);
+      });
+    }
+
+    function showInvite(league, code) {
+      const box = main.querySelector("#invite");
+      box.innerHTML = `
+        <h2 id="invite-title">Invite players</h2>
+        <label for="invite-link">Invite link</label>
+        <input id="invite-link" type="text" readonly aria-describedby="invite-hint"
+               value="${esc(new URL(`join.html#${code}`, location.href).href)}">
+        <p class="hint" id="invite-hint">Anyone with this link and an account can join, up to 20 players.
+          New to the site? Ask Daniel to set up their account first.</p>
+        <div class="invite-actions">
+          <button type="button" class="btn-small" id="copy">Copy link</button>
+          <button type="button" class="btn-small" id="replace">Replace link</button>
+        </div>
+        <p class="hint" id="invite-status" role="status"></p>`;
+      const link = box.querySelector("#invite-link");
+      const status = box.querySelector("#invite-status");
+      link.addEventListener("focus", () => link.select());
+      box.querySelector("#copy").addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(link.value);
+          status.textContent = "✓ Link copied.";
+        } catch {
+          link.focus();
+          status.textContent = "Couldn't copy. The link is selected, so you can copy it yourself.";
+        }
+      });
+      confirmButton(box.querySelector("#replace"), "Replace the link? The old one stops working.", "Yes, replace it",
+        async (close) => {
+          try {
+            showNewCode(await rpc("replace_invite", { p_league_id: league.league_id }));
+            status.textContent = "✓ New link ready. The old one no longer works.";
+          } catch (err) {
+            status.textContent = `Link NOT replaced: ${err.message}`;
+          }
+          close();
+        });
+    }
+
+    function showNewCode(code) {
+      main.querySelector("#invite-link").value = new URL(`join.html#${code}`, location.href).href;
+    }
+
+    function showPlayers(me, players) {
+      const box = main.querySelector("#players");
+      box.innerHTML = `
+        <h2 id="players-title" tabindex="-1">Players (<span id="player-count">${players.length}</span>)</h2>
+        <ul class="rows">${players.map((p) => `
+          <li data-player="${p.id}"><span class="row-name">${esc(p.display_name)}</span>
+            ${p.id === me.player_id ? `<small>Commissioner</small>`
+              : `<button type="button" class="btn-small">Remove<span class="sr-only"> ${esc(p.display_name)}</span></button>`}</li>`).join("")}
+        </ul>
+        <p class="hint" id="players-status" role="status"></p>`;
+      const status = box.querySelector("#players-status");
+      players.filter((p) => p.id !== me.player_id).forEach((p) => {
+        const row = box.querySelector(`[data-player="${p.id}"]`);
+        confirmButton(row.querySelector("button"),
+          `Remove ${p.display_name}? They leave the standings, and the invite link is replaced.`, "Yes, remove",
+          async (close) => {
+            try {
+              showNewCode(await rpc("remove_member", { p_league_id: me.league.league_id, p_player_id: p.id }));
+            } catch (err) {
+              status.textContent = `${p.display_name} NOT removed: ${err.message}`;
+              close();
+              return;
+            }
+            row.remove();
+            box.querySelector("#player-count").textContent = box.querySelectorAll("li").length;
+            status.textContent = `✓ ${p.display_name} removed. The old invite link no longer works.`;
+            box.querySelector("h2").focus();  // the button that had focus is gone
+          });
       });
     }
 

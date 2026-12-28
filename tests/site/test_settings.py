@@ -22,7 +22,7 @@ def test_commissioner_gets_there_from_the_menu_and_saves(page, db):
     page.get_by_label("League name").fill("  <b>Dunk</b> Dynasty ")
     page.get_by_label("Games per week").select_option("5")
     page.get_by_role("button", name="Save settings").click()
-    expect(page.get_by_role("status")).to_contain_text("Settings saved")
+    expect(page.locator("#form-status")).to_contain_text("Settings saved")
     assert (db.league["name"], db.league["slate_size"]) == ("<b>Dunk</b> Dynasty", 5)
     expect(page.locator("h1")).to_have_text("🏀 <b>Dunk</b> Dynasty")
     expect(page.get_by_role("button", name="Save settings")).to_be_focused()
@@ -56,7 +56,7 @@ def test_blank_name_and_failed_save_are_announced(page, db):
 
     db.failing.clear()
     page.get_by_role("button", name="Save settings").click()
-    expect(page.get_by_role("status")).to_contain_text("Settings saved")
+    expect(page.locator("#form-status")).to_contain_text("Settings saved")
     expect(page.get_by_role("alert")).to_be_empty()
 
 
@@ -72,7 +72,7 @@ def test_says_when_a_new_game_count_starts(page, db):
 
 
 def test_picks_still_work_when_league_settings_cannot_load(page, db):
-    db.fail("get_league")
+    db.fail("get_my_leagues")
     page.goto("/index.html")
     expect(page.locator(".game")).to_have_count(2)
     expect(page.locator("h1")).to_have_text("🏀 NBA Pick'em")

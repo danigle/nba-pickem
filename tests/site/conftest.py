@@ -46,7 +46,7 @@ class FakeSupabase:
     def __init__(self):
         today = datetime.now(timezone.utc).date()
         self.weeks = [
-            {"id": n, "season": 2026, "week_num": n, "is_test": False,
+            {"id": n, "league_id": 1, "season": 2026, "week_num": n, "is_test": False,
              "start_date": str(today - timedelta(days=30 - 7 * n)),
              "end_date": str(today - timedelta(days=24 - 7 * n))}
             for n in (1, 2, 3)
@@ -54,7 +54,12 @@ class FakeSupabase:
         tipoff = (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()
         self.games = [self.game(10, SAC, BOS, tipoff), self.game(11, LAL, DEN, tipoff)]
         self.league = {"league_id": 1, "name": "NBA Pick'em", "slate_size": 7, "is_commissioner": False}
-        self.me = {"display_name": "Daniel", "must_change_password": False}
+        self.me = {"player_id": 1, "display_name": "Daniel", "must_change_password": False}
+        self.others = []      # the player's other leagues, shaped like self.league
+        self.players = [{"id": 1, "display_name": "Daniel"}]
+        self.invites = {"abc123": {"league_id": 2, "name": "Second League", "players": 4, "is_member": False}}
+        self.code = "firstcode"
+        self.queries = []     # every data request: "name?query" or "name {body}"
         self.picks = {}
         self.saves = []       # submit_pick calls the "database" accepted, in order
         self.failing = set()
@@ -76,7 +81,9 @@ class FakeSupabase:
             self.answer(route, name)
 
     def handle(self, route):
-        name = self.name_of(route.request)
+        r = route.request
+        self.queries.append(f"{r.url.split('/rest/v1/')[1]} {r.post_data or ''}".strip())
+        name = self.name_of(r)
         if name in self.held:
             self.held[name].append(route)
         else:
@@ -90,6 +97,25 @@ class FakeSupabase:
         week = parse_qs(url.query).get("week_id", ["eq."])[0].removeprefix("eq.")
         key = body.get("p_team_id") or body.get("p_week_id") or week
         return f"{resource}:{key}" if key else resource
+
+    def league_action(self, route, resource, args):
+        if resource == "create_league":
+            if len(self.others) >= 3:
+                route.fulfill(status=400, json={"message": "You already run 3 leagues, which is the limit"})
+                return
+            self.others.append({"league_id": 9, "name": args["p_name"], "slate_size": args["p_slate_size"], "is_commissioner": True})
+            route.fulfill(json=9)
+        elif resource == "preview_invite":
+            route.fulfill(json=[self.invites[args["p_code"]]] if args["p_code"] in self.invites else [])
+        elif resource == "join_league":
+            lg = self.invites[args["p_code"]]
+            self.others.append({"league_id": lg["league_id"], "name": lg["name"], "slate_size": 7, "is_commissioner": False})
+            route.fulfill(json=lg["league_id"])
+        else:
+            if resource == "remove_member":
+                self.players = [p for p in self.players if p["id"] != args["p_player_id"]]
+            self.code = "secondcode"
+            route.fulfill(json=self.code)
 
     def answer(self, route, name):
         if name in self.failing:
@@ -109,16 +135,20 @@ class FakeSupabase:
                 route.fulfill(status=400, json={"message": "Another player already has that name"})
                 return
             self.me["display_name"] = " ".join(name.split())
+        if resource in ("create_league", "join_league", "preview_invite", "replace_invite", "remove_member"):
+            self.league_action(route, resource, json.loads(route.request.post_data))
+            return
         # Weeks are recognizable: standings name the week, and Daniel's Weekly Picks
         # points are 1 in week 1, 2 in week 2 and 0 in week 3.
         correct = {"1": self.games[:1], "2": self.games[:2]}.get(key, [])
         data = {
             "get_me": [self.me] if self.me else [],
             "change_name": self.me and self.me["display_name"],
-            "get_league": [self.league],
+            "get_my_leagues": [lg for lg in [self.league, *self.others] if lg],
+            "get_invite": self.code,
             "teams": TEAMS,
             "weeks": self.weeks,
-            "players_public": [{"id": 1, "display_name": self.me["display_name"] if self.me else "Daniel"}],
+            "players_public": [{"id": 1, "display_name": self.me["display_name"] if self.me else "Daniel"}, *self.players[1:]],
             "season_standings": [{"display_name": "Daniel", "points": 50}],
             "weekly_standings": [{"display_name": f"Leader of week {key}", "points": 1}],
             "slate_games": [{"game_id": g["id"]} for g in self.games],

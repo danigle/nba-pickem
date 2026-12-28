@@ -34,6 +34,7 @@ See README.md for the full setup steps.
 - **Slate window:** only games tipping off Thu 00:00 – Sun 23:59 America/Los_Angeles. Mon–Wed is the pick window (football pick'em rhythm).
 - **Slate size:** set by the commissioner on the League settings page, 1–10 (7 by default; fewer if the pool can't supply 7; see Slate Selection Rules)
 - **Pick type:** straight-up winner only (no spreads, no confidence points)
+- **Leagues:** any player can create up to 3 and join any number by invite link (`join.html#code`, code after `#` so it's never logged); 20 players per league. The site shows one at a time, remembered per device (`pickem_league` in localStorage).
 - **Scoring:** 1 point per correct pick
 - **Lock:** each pick locks at that game's tip-off
 - **Pick edits:** players may change a pick any time until that game's tip-off
@@ -122,14 +123,15 @@ Daniel can add his own rules and favoritism. Preferences live in a versioned con
 - `games` (id = balldontlie id, season, game_date, tipoff_utc, home/away team + score, status, game_type, is_test)
   - status: scheduled | in_progress | final | postponed; game_type: regular | preseason | postseason | cup_final
 - `league_members` (league_id, player_id, joined_at) — readable by no API role
+- `league_invites` (league_id, code) — readable by no API role; never back it up (the backup branch is public)
 - `weeks` (league_id, season, week_num, start_date, end_date, slate_generated_at, slate_inputs jsonb, is_test)
 - `slate_games` (week_id, game_id)
 - `leagues` (name, slate_size, commissioner_id → players) — one row for now; read and changed only through `get_league()` / `update_league()`
 - `players` (display_name, user_id → auth.users, must_change_password, access_token [unused after the cutover]) — readable by no API role
 - `picks` (league_id, player_id, game_id, picked_team_id, created_at, updated_at) — PK(league_id, player_id, game_id); never readable by anon
 - views: `players_public`, `team_records`, `pick_results` + `all_weekly_standings` (internal, every league), `weekly_standings`, `season_standings`
-- functions (the only way the site touches picks): `get_me()`, `submit_pick(game_id, team_id)` (one-league players) and `submit_pick(league_id, game_id, team_id)`, `my_league_ids()`, `get_my_picks(week_id)`, `get_week_picks(week_id)`, `password_changed()`, `change_name(name)`; internal: `save_pick`, `current_player_id`; commissioner (SQL editor): `link_account`, `reset_password`
-- migrations: 001–004 V1; 005 accounts (alongside private links); 006 cutover (drops the link functions; everything members only); 007 `reset_password()` also ends the player's sessions; 008 `leagues` + League settings page; 009 `change_name()`; 010 separate leagues (members, weeks, slates, picks per league)
+- functions (the only way the site touches picks): `get_me()`, `submit_pick(game_id, team_id)` (one-league players) and `submit_pick(league_id, game_id, team_id)`, `my_league_ids()`, `get_my_picks(week_id)`, `get_week_picks(week_id)`, `password_changed()`, `change_name(name)`; internal: `save_pick`, `current_player_id`; leagues: `get_my_leagues`, `create_league`, `preview_invite`, `join_league`; commissioner only: `update_league`, `get_invite`, `replace_invite`, `remove_member`; commissioner (SQL editor): `link_account`, `reset_password`
+- migrations: 001–004 V1; 005 accounts (alongside private links); 006 cutover (drops the link functions; everything members only); 007 `reset_password()` also ends the player's sessions; 008 `leagues` + League settings page; 009 `change_name()`; 010 separate leagues (members, weeks, slates, picks per league); 011 create, invite, join, remove
 - Test data: season 0, negative game ids, is_test = true (`jobs/fake_week.py wipe` removes it)
 
 ## Build Order

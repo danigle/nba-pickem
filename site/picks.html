@@ -40,14 +40,16 @@
     let teams = {}, players = [], weeks = [];
 
     async function init() {
-      if (!(await startPage(document.querySelector("main")))) return;
+      const me = await startPage(document.querySelector("main"));
+      if (!me) return;
       try {
-        [teams, players, weeks] = await Promise.all([loadTeams(), loadPlayers(), loadWeeks()]);
+        [teams, weeks] = await Promise.all([loadTeams(), loadWeeks(me.league)]);
         const current = currentWeek(weeks);
         if (!current) {
-          showNotice(msg, "No slates yet.");
+          showNotice(msg, "No games yet. This league's first games are picked on a Monday.");
           return;
         }
+        players = await loadPlayers(current.league_id);
         const today = todayPT();
         weekSelect.innerHTML = weeks
           .filter((w) => w.start_date <= today || w.id === current.id)

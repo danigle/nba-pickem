@@ -47,10 +47,10 @@
       const me = await startPage(document.querySelector("main"));
       if (!me) return;
       try {
-        [teams, week] = await Promise.all([loadTeams(), loadWeeks().then(currentWeek)]);
+        [teams, week] = await Promise.all([loadTeams(), loadWeeks(me.league).then(currentWeek)]);
         if (!week) {
           subhead.textContent = `Hi, ${me.display_name}.`;
-          showNotice(msg, "No slate yet. The first one posts the Monday before opening night.");
+          showNotice(msg, "No games yet. This league's first games are picked on a Monday, and you can pick winners until each tip-off.");
           return;
         }
         subhead.textContent = `Hi, ${me.display_name} · ${weekLabel(week)}`;
@@ -155,7 +155,7 @@
       const abbr = esc((teams[teamId] || {}).abbreviation || "?");
       try {
         const save = (queue[gameId] || Promise.resolve()).catch(() => {})
-          .then(() => rpc("submit_pick", { p_game_id: gameId, p_team_id: teamId }));
+          .then(() => rpc("submit_pick", { p_league_id: week.league_id, p_game_id: gameId, p_team_id: teamId }));
         queue[gameId] = save;
         await save;
         saved[gameId] = teamId;  // even with a newer tap queued: it could still fail
