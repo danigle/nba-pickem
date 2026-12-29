@@ -87,6 +87,7 @@
           formError(main, `<strong>League NOT created:</strong> ${esc(err.message)}`, form.leagueName);
           return;
         }
+        track("League created");
         location.href = "settings.html#new";
       });
     }

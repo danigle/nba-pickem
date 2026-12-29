@@ -28,6 +28,13 @@ function rpc(name, args) {
   return api(`rpc/${name}`, { method: "POST", body: JSON.stringify(args) });
 }
 
+// Count something a player did, in Umami's Events. Send the event's name only:
+// never a name, email, league or team. Does nothing if Umami is blocked or hasn't
+// loaded. The request outlives the page, so it's safe right before a reload.
+function track(event) {
+  window.umami?.track?.(event);
+}
+
 // ---------- Accounts ----------
 // Members only: every page calls startPage() first. It resolves to the signed-in
 // player, or null when it showed a sign-in or password form instead.
@@ -251,6 +258,7 @@ function showSignIn(main, note = "") {
         : `Couldn't sign in: ${esc(error.message)}`, form.password);
       return;
     }
+    track("Signed in");
     location.reload();
   });
 }
@@ -316,6 +324,7 @@ function showSignUp(main, note = "") {
       }
       return;
     }
+    track("Account created");
     location.reload();  // signed in: next is showFirstName
   });
 }
