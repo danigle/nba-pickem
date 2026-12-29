@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#141b2d">
+  <title>How it works · NBA Pick'em</title>
+  <link rel="stylesheet" href="style.css">
+  <!-- Umami analytics. data-exclude-search and data-exclude-hash keep tokens in
+       URLs (old ?t= links, sign-in codes) out of recorded URLs and referrers; never remove them. -->
+  <script defer src="https://cloud.umami.is/script.js" data-website-id="4d8ccc58-86e2-4606-b4e5-d0b2fccf5b35" data-domains="nba-pickem.dackie.com" data-exclude-search="true" data-exclude-hash="true"></script>
+</head>
+<body>
+  <header>
+    <div class="head-row">
+      <h1>🏀 NBA Pick'em</h1>
+      <div class="account" id="account"></div>
+    </div>
+    <nav>
+      <a href="index.html">My Picks</a>
+      <a href="picks.html">Weekly Picks</a>
+      <a href="standings.html">Standings</a>
+    </nav>
+  </header>
+  <main class="rules">
+    <section class="card hero">
+      <h2>How it works</h2>
+      <p class="big">Pick winners. <span>1 point each.</span></p>
+      <p>Most points wins the week. Points add up all season.</p>
+    </section>
+
+    <section class="card">
+      <h3>The week</h3>
+      <ol class="week">
+        <li class="pick-days"><strong>Mon–Wed</strong><span class="what">Pick</span> The week's games go up Monday. Tap each winner.</li>
+        <li class="game-days"><strong>Thu–Sun</strong><span class="what">Play</span> Each game locks at its own tip-off. Points follow the final.</li>
+      </ol>
+      <p class="hint">Days are Pacific time. Results can take a few hours to show up after a game ends.</p>
+    </section>
+
+    <section class="card">
+      <h3 id="scoring">Scoring</h3>
+      <table aria-labelledby="scoring">
+        <thead><tr><th scope="col">Your pick</th><th scope="col">Example</th><th scope="col" class="num">Points</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Correct</th><td><span class="chip correct">BOS ✓</span></td><td class="num points">1</td></tr>
+          <tr><th scope="row">Wrong</th><td><span class="chip wrong">LAL ✗</span></td><td class="num points">0</td></tr>
+          <tr><th scope="row">No pick</th><td><span class="chip">None</span></td><td class="num points">0</td></tr>
+          <tr><th scope="row">Game not finished that week</th><td><span class="chip">Postponed</span></td><td class="num points">0</td></tr>
+        </tbody>
+      </table>
+      <p class="hint">There's no point spread. A wrong pick costs nothing, so always guess. Players with the same points share the same place.</p>
+    </section>
+
+    <section class="card">
+      <h3 id="locks">When picks lock</h3>
+      <table aria-labelledby="locks">
+        <thead><tr><th scope="col">Each game, on its own</th><th scope="col">Before <span>tip-off</span></th><th scope="col">After <span>tip-off</span></th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Can you change your pick?</th><td class="yes">✓ Yes</td><td class="no">✗ No</td></tr>
+          <tr><th scope="row">Can your league see it?</th><td class="no">✗ No</td><td class="yes">✓ Yes</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <h3>Which games</h3>
+      <dl class="facts">
+        <div><dt>Games a week</dt><dd>7</dd><dd class="note">Your commissioner can set 1 to 10. Light NBA weeks can have fewer, or none.</dd></div>
+        <div><dt>Top-team games</dt><dd>1+</dd><dd class="note">Whenever there's one to choose.</dd></div>
+        <div><dt>Games per team</dt><dd>1</dd><dd class="note">More only if there aren't enough games to go around.</dd></div>
+      </dl>
+      <table aria-label="Which NBA games count">
+        <thead><tr><th scope="col">NBA games</th><th scope="col">Used?</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Regular season, Thu–Sun</th><td class="yes">✓ Yes</td></tr>
+          <tr><th scope="row">Regular season, Mon–Wed</th><td class="no">✗ No</td></tr>
+          <tr><th scope="row">NBA Cup Final</th><td class="no">✗ No</td></tr>
+          <tr><th scope="row">Play-In and playoffs</th><td class="no">✗ No</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <h3>Join in 3 steps</h3>
+      <ol class="join-steps">
+        <li><div><strong>Get an account</strong> <span id="account-how"></span></div></li>
+        <li><div><strong>Join your league</strong> If your commissioner sent you an invite link, open it and choose Join league.</div></li>
+        <li><div><strong>Make your picks</strong> You can join mid-season. You start at 0 points.</div></li>
+      </ol>
+      <a class="btn" href="index.html">Go to My Picks</a>
+      <p class="hint"><strong>Want your own league?</strong> Once you're signed in, open the menu under your name and choose
+        My leagues. You can run up to 3, with up to 20 players in each.</p>
+    </section>
+  </main>
+
+  <footer><a href="how-it-works.html">How it works</a> <a href="privacy.html">Privacy</a></footer>
+
+  <script src="config.js"></script>
+  <script src="vendor/supabase-js-2.120.0.js"></script>
+  <script src="app.js"></script>
+  <script>
+    // No startPage(): anyone can read this page. How to get an account follows the
+    // same switch as the sign-in page, so opening sign-up needs no edit here.
+    const how = document.getElementById("account-how");
+    how.innerHTML = `${contactLink("Email Daniel")} for one. You'll get a temporary password and choose your own
+      the first time you sign in.`;
+    signUpOpen().then((open) => {
+      if (open) how.innerHTML = `Choose <strong>Create an account</strong> on the <a href="index.html">sign-in page</a>.`;
+    });
+  </script>
+</body>
+</html>

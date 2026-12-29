@@ -25,7 +25,7 @@
   </header>
   <main></main>
 
-  <footer><a href="privacy.html">Privacy</a></footer>
+  <footer><a href="how-it-works.html">How it works</a> <a href="privacy.html">Privacy</a></footer>
 
   <script src="config.js"></script>
   <script src="vendor/supabase-js-2.120.0.js"></script>
@@ -63,6 +63,7 @@
           <h2>${invite.is_member ? "You're already in" : "Join"} ${esc(invite.name)}</h2>
           <p>${invite.players} player${invite.players === 1 ? "" : "s"} so far.
             ${invite.is_member ? "" : `You'll show up as <strong>${esc(me.display_name)}</strong>, with 0 points to start.`}</p>
+          <p><a href="how-it-works.html">How it works</a></p>
           <button class="btn" type="submit">${invite.is_member ? "Open league" : "Join league"}</button>
         </form>`;
       const form = main.querySelector("#join");

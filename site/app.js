@@ -214,6 +214,7 @@ function showSignIn(main, note = "") {
     <div id="form-error" role="alert"></div>
     <form class="card" id="signin" novalidate>
       <h2>Sign in</h2>
+      <p>Pick NBA winners against your friends each week. <a href="how-it-works.html">See how it works</a></p>
       <label for="email">Email</label>
       <input id="email" name="email" type="email" autocomplete="email" inputmode="email"
              autocapitalize="none" spellcheck="false">
