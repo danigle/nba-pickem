@@ -45,6 +45,7 @@ See README.md for the full setup steps.
 - **Onboarding:** until sign-up opens, Daniel creates each account (Supabase Auth → Add user), links it with `link_account()` and texts the player the site address + a temporary password; they set their own on first sign-in. Resets: `reset_password()`. (Before the accounts cutover: private `?t=` links.)
 - **Sign-up:** visitors create their own account (email + password, no confirmation email) once Daniel opens it: README → Opening sign-up. Supabase holds the switch; the site shows the form only when sign-up is on, "Confirm email" is off and `turnstileSiteKey` is set. **No emails are sent for now** (decided Dec 28 2026): every help message says to email Daniel (`contactEmail` in `site/config.js`).
 - **Names:** a new account picks a name first (`create_player`) and can change it (account menu → Change name): up to 20 characters, no invisible characters, unique **within each league** regardless of capitalization. The rules live in `tidy_name()`, `change_name()` and `join_league()`; no index enforces them. No separate team name.
+- **How it works page:** `site/how-it-works.html`, public (no sign-in), linked from the footer, the sign-in form and the invite page. It states the rules above in plain words: change it whenever a rule changes.
 - **Late joiners:** allowed; they start at 0 points.
 - **Budget:** $0 (free tiers only)
 

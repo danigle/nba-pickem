@@ -175,6 +175,13 @@ h2 {
 .prose p, .prose li { overflow-wrap: anywhere; }
 .prose ul { padding-left: 20px; margin: 0; }
 .prose li + li { margin-top: 6px; }
+.prose ol { padding-left: 22px; margin: 0; }
+/* How it works: the week, step by step. */
+.steps { margin: 0; border-left: 3px solid var(--accent); }
+.steps div { padding: 4px 0 4px 14px; }
+.steps div + div { margin-top: 8px; }
+.steps dt { font-weight: 600; }
+.steps dd { margin: 0; color: var(--muted); }
 footer { padding: 8px 16px 24px; text-align: center; font-size: 0.85rem; }
 footer a { display: inline-block; padding: 6px 10px; }
 .help { font-size: 0.85rem; color: var(--muted); margin: 14px 0 0; text-align: center; }
