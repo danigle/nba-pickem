@@ -25,6 +25,8 @@
   </header>
   <main></main>
 
+  <footer><a href="privacy.html">Privacy</a></footer>
+
   <script src="config.js"></script>
   <script src="vendor/supabase-js-2.120.0.js"></script>
   <script src="app.js"></script>
@@ -35,15 +37,11 @@
     const code = location.hash.slice(1);
 
     async function init() {
-      const me = await startPage(main, { needsLeague: false });
-      if (!me) {
-        // Signed out: say why they're being asked to sign in.
-        if (main.querySelector("#signin")) {
-          main.insertAdjacentHTML("afterbegin",
-            `<div class="notice"><strong>You're invited to a league.</strong> Sign in to join it.</div>`);
-        }
-        return;
-      }
+      const me = await startPage(main, {
+        needsLeague: false,
+        signInNote: "<strong>You're invited to a league.</strong> Once you're signed in, you can join it.",
+      });
+      if (!me) return;
       let invite;
       try {
         [invite] = await rpc("preview_invite", { p_code: code });

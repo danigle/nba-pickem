@@ -1,8 +1,9 @@
 """Export the data that can't be rebuilt from balldontlie: players, league
 settings and members, weeks, slates, and picks. Writes one JSON file per table.
 
-PUBLIC-SAFE ON PURPOSE (the backups branch is public): no access tokens, and
-only picks for games that have tipped off, which the site already shows.
+Names belong to people, and the backups branch is public, so the workflow encrypts
+these files (encrypt_backup.sh) before they leave the runner. As a second layer they
+hold no access tokens or invite links, and only picks for games that have tipped off.
 Test data is skipped. Games themselves are rebuilt by load-data.
 
     python jobs/backup.py --out backup/
@@ -51,7 +52,7 @@ def main():
         print(f"{name}: {len(rows)} rows")
     (out / "README.md").write_text(
         f"NBA Pick'em backup, {now:%Y-%m-%d %H:%M} UTC.\n\n"
-        "No access tokens, and only picks for games that had tipped off.\n"
+        "Encrypted: opening it needs the BACKUP_PASSPHRASE.\n"
         "Restore steps: see the main branch README, \"Restoring from a backup\".\n")
 
 

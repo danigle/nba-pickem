@@ -169,6 +169,14 @@ h2 {
 .card input:focus-visible, .card select:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
 .card input[aria-invalid="true"] { border-color: var(--bad); }
 .hint { font-size: 0.8rem; color: var(--muted); margin: 6px 0 0; }
+.bot-check { margin-top: 14px; }
+.bot-check:empty { margin-top: 0; }
+.prose h3 { margin: 18px 0 6px; font-size: 1rem; }
+.prose p, .prose li { overflow-wrap: anywhere; }
+.prose ul { padding-left: 20px; margin: 0; }
+.prose li + li { margin-top: 6px; }
+footer { padding: 8px 16px 24px; text-align: center; font-size: 0.85rem; }
+footer a { display: inline-block; padding: 6px 10px; }
 .help { font-size: 0.85rem; color: var(--muted); margin: 14px 0 0; text-align: center; }
 
 .btn {

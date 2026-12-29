@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#141b2d">
+  <title>Privacy · NBA Pick'em</title>
+  <link rel="stylesheet" href="style.css">
+  <!-- Umami analytics. data-exclude-search and data-exclude-hash keep tokens in
+       URLs (old ?t= links, sign-in codes) out of recorded URLs and referrers; never remove them. -->
+  <script defer src="https://cloud.umami.is/script.js" data-website-id="4d8ccc58-86e2-4606-b4e5-d0b2fccf5b35" data-domains="nba-pickem.dackie.com" data-exclude-search="true" data-exclude-hash="true"></script>
+</head>
+<body>
+  <header>
+    <div class="head-row">
+      <h1>🏀 NBA Pick'em</h1>
+      <div class="account" id="account"></div>
+    </div>
+    <nav>
+      <a href="index.html">My Picks</a>
+      <a href="picks.html">Weekly Picks</a>
+      <a href="standings.html">Standings</a>
+    </nav>
+  </header>
+  <main>
+    <div class="card prose">
+      <h2>Privacy</h2>
+      <p>NBA Pick'em is a free game run by one person, Daniel. There are no ads, and your information isn't sold.</p>
+      <h3>What's kept</h3>
+      <ul>
+        <li>Your email address and a scrambled (hashed) copy of your password, used only to sign you in.</li>
+        <li>The name you pick, the leagues you're in, and your picks.</li>
+      </ul>
+      <h3>Who sees it</h3>
+      <ul>
+        <li>Players in your leagues see your name, your points, and each pick once its game has started.</li>
+        <li>Other players never see your email address. Daniel can, to help with your account.</li>
+      </ul>
+      <h3>Services that run the site</h3>
+      <ul>
+        <li>Supabase stores accounts and picks. GitHub hosts the pages and encrypted weekly backups.</li>
+        <li>Cloudflare checks that a person, not a bot, is signing in or creating an account.</li>
+        <li>Umami counts page visits. It isn't told your name or email.</li>
+      </ul>
+      <h3>Delete your account</h3>
+      <p>Email <a id="contact"></a> from the address you sign in with. Your account, name and picks are
+        deleted. Encrypted backups made before then may still hold your name and picks.</p>
+    </div>
+  </main>
+
+  <footer><a href="privacy.html">Privacy</a></footer>
+
+  <script src="config.js"></script>
+  <script>
+    const contact = document.getElementById("contact");
+    contact.textContent = PICKEM_CONFIG.contactEmail;
+    contact.href = `mailto:${PICKEM_CONFIG.contactEmail}`;
+  </script>
+</body>
+</html>

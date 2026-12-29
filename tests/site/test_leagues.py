@@ -83,10 +83,10 @@ def test_dead_and_already_used_links(page, db):
     expect(page.get_by_role("button", name="Open league")).to_be_visible()
 
 
+@pytest.mark.signed_out
 def test_signed_out_invite_asks_to_sign_in_and_keeps_the_link(page, db):
-    page.add_init_script("localStorage.clear()")
     page.goto("/join.html#abc123")
-    expect(page.locator("main")).to_contain_text("You're invited to a league. Sign in to join it.")
+    expect(page.locator("main")).to_contain_text("You're invited to a league. Once you're signed in, you can join it.")
     expect(page.get_by_label("Email")).to_be_visible()
     assert page.url.endswith("#abc123")
 
