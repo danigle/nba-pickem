@@ -32,7 +32,8 @@ jobs:
     # pick locks, hidden picks, token privacy, scoring; then accounts (005) and
     # the cutover to accounts only (006), password resets (007),
     # league settings (008), name changes (009), separate leagues (010),
-    # and creating and joining leagues (011) and sign-up (012).
+    # creating and joining leagues (011), sign-up (012),
+    # and restarting standings (013).
     runs-on: ubuntu-24.04
     services:
       postgres:
@@ -72,4 +73,6 @@ jobs:
             -f supabase/migrations/011_create_and_join.sql \
             -f supabase/tests/create_and_join_test.sql \
             -f supabase/migrations/012_sign_up.sql \
-            -f supabase/tests/sign_up_test.sql
+            -f supabase/tests/sign_up_test.sql \
+            -f supabase/migrations/013_restart_standings.sql \
+            -f supabase/tests/restart_standings_test.sql
