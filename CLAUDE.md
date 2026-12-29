@@ -116,6 +116,7 @@ Daniel can add his own rules and favoritism. Preferences live in a versioned con
 - **New tables need explicit grants**, including for `service_role` (the Python jobs): since Oct 30 2026 Supabase no longer grants them by default.
 - **Database tests:** `supabase/tests/security_test.sql` runs in CI after the migrations. Any change to migrations must keep it passing; add a case for any new rule.
 - **Umami analytics:** the tag must keep `data-exclude-search="true"` and `data-exclude-hash="true"`, or tokens in URLs (old `?t=…` links, auth codes) end up in Umami's recorded URLs and referrers. `data-domains` limits tracking to `nba-pickem.dackie.com`.
+- **Umami events:** sent with `track()` in `site/app.js`: Pick saved (every save, changes included), Signed in, Account created, League created, League joined, Week changed. Event names only, never a name, email, league or team; keep `privacy.html` true when adding one. `tests/site/test_analytics.py` covers them.
 - **Third-party scripts:** only Umami's tag, Cloudflare Turnstile (sign-in and sign-up forms only, loaded from Cloudflare as they require) and supabase-js (vendored and version-pinned in `site/vendor/`, MIT license alongside). Upgrade supabase-js deliberately: replace the file, update the three `<script>` tags, re-run the accounts checks.
 - **GitHub Pages (free)** requires a public repo — only the Supabase anon key may appear in front-end code.
 

@@ -60,7 +60,10 @@
           .join("");
         weekSelect.value = current.id;
         weekSelect.hidden = false;
-        weekSelect.addEventListener("change", () => showWeek(Number(weekSelect.value)));
+        weekSelect.addEventListener("change", () => {
+          track("Week changed");
+          showWeek(Number(weekSelect.value));
+        });
         await showWeek(current.id);
       } catch (e) {
         showNotice(msg, `Couldn't load picks: ${esc(e.message)}`, true);

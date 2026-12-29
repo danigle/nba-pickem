@@ -161,6 +161,7 @@
         queue[gameId] = save;
         await save;
         saved[gameId] = teamId;  // even with a newer tap queued: it could still fail
+        track("Pick saved");
         if (tap !== lastTap[gameId]) return;
         delete saving[gameId];
         const time = new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
