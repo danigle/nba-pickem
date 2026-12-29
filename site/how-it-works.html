@@ -23,53 +23,76 @@
       <a href="standings.html">Standings</a>
     </nav>
   </header>
-  <main>
-    <div class="card prose">
+  <main class="rules">
+    <section class="card hero">
       <h2>How it works</h2>
-      <p>Each week, pick which team wins each game on your league's list. Every correct pick is worth 1 point.
-        The most points wins the week, and the points add up all season.</p>
+      <p class="big">Pick winners. <span>1 point each.</span></p>
+      <p>Most points wins the week. Points add up all season.</p>
+    </section>
 
+    <section class="card">
       <h3>The week</h3>
-      <dl class="steps">
-        <div><dt>Monday</dt><dd>The week's games go up, usually 7. Start picking right away.</dd></div>
-        <div><dt>Any time before tip-off</dt><dd>Tap the team you think will win. It saves instantly.</dd></div>
-        <div><dt>Thursday to Sunday</dt><dd>The games are played and the points come in.</dd></div>
-      </dl>
-
-      <h3>Picks</h3>
-      <ul>
-        <li>Pick the winner. There's no point spread.</li>
-        <li>Each game locks at its own tip-off. Until then you can change your pick as often as you like.</li>
-        <li>Nobody else sees your pick until that game locks.</li>
-      </ul>
-
-      <h3>Scoring</h3>
-      <ul>
-        <li>A correct pick is 1 point. A wrong pick or no pick is 0, so a guess never hurts.</li>
-        <li>If a game is postponed or canceled and isn't finished that week, nobody gets a point for it.</li>
-        <li>Players with the same points share the same place. There's no tiebreaker.</li>
-        <li>Results can take a few hours to show up after a game ends.</li>
-      </ul>
-
-      <h3>Which games</h3>
-      <ul>
-        <li>The site chooses the games. At least one features a top team whenever there is one to choose.</li>
-        <li>A team appears only once a week, unless there aren't enough games to go around.</li>
-        <li>Only regular-season games count, Thursday to Sunday Pacific time. The NBA Cup Final, the Play-In and the
-          playoffs don't.</li>
-        <li>Your commissioner can set 1 to 10 games a week. A light NBA week can have fewer, or none.</li>
-      </ul>
-
-      <h3>Joining</h3>
-      <ol>
-        <li>Get an account. <span id="account-how"></span></li>
-        <li>If your commissioner sent you an invite link, open it and choose <strong>Join league</strong>.</li>
-        <li>Make your picks. You can join mid-season: you start at 0 points.</li>
+      <ol class="week">
+        <li class="pick-days"><strong>Mon–Wed</strong><span class="what">Pick</span> The week's games go up Monday. Tap each winner.</li>
+        <li class="game-days"><strong>Thu–Sun</strong><span class="what">Play</span> Each game locks at its own tip-off. Points follow the final.</li>
       </ol>
-      <p>Want your own league? Once you're signed in, open the menu under your name and choose
-        <strong>My leagues</strong>. You can run up to 3 leagues, with up to 20 players in each.</p>
+      <p class="hint">Days are Pacific time. Results can take a few hours to show up after a game ends.</p>
+    </section>
+
+    <section class="card">
+      <h3 id="scoring">Scoring</h3>
+      <table aria-labelledby="scoring">
+        <thead><tr><th scope="col">Your pick</th><th scope="col">Example</th><th scope="col" class="num">Points</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Correct</th><td><span class="chip correct">BOS ✓</span></td><td class="num points">1</td></tr>
+          <tr><th scope="row">Wrong</th><td><span class="chip wrong">LAL ✗</span></td><td class="num points">0</td></tr>
+          <tr><th scope="row">No pick</th><td><span class="chip">None</span></td><td class="num points">0</td></tr>
+          <tr><th scope="row">Game not finished that week</th><td><span class="chip">Postponed</span></td><td class="num points">0</td></tr>
+        </tbody>
+      </table>
+      <p class="hint">There's no point spread. A wrong pick costs nothing, so always guess. Players with the same points share the same place.</p>
+    </section>
+
+    <section class="card">
+      <h3 id="locks">When picks lock</h3>
+      <table aria-labelledby="locks">
+        <thead><tr><th scope="col">Each game, on its own</th><th scope="col">Before <span>tip-off</span></th><th scope="col">After <span>tip-off</span></th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Can you change your pick?</th><td class="yes">✓ Yes</td><td class="no">✗ No</td></tr>
+          <tr><th scope="row">Can your league see it?</th><td class="no">✗ No</td><td class="yes">✓ Yes</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <h3>Which games</h3>
+      <dl class="facts">
+        <div><dt>Games a week</dt><dd>7</dd><dd class="note">Your commissioner can set 1 to 10. Light NBA weeks can have fewer, or none.</dd></div>
+        <div><dt>Top-team games</dt><dd>1+</dd><dd class="note">Whenever there's one to choose.</dd></div>
+        <div><dt>Games per team</dt><dd>1</dd><dd class="note">More only if there aren't enough games to go around.</dd></div>
+      </dl>
+      <table aria-label="Which NBA games count">
+        <thead><tr><th scope="col">NBA games</th><th scope="col">Used?</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Regular season, Thu–Sun</th><td class="yes">✓ Yes</td></tr>
+          <tr><th scope="row">Regular season, Mon–Wed</th><td class="no">✗ No</td></tr>
+          <tr><th scope="row">NBA Cup Final</th><td class="no">✗ No</td></tr>
+          <tr><th scope="row">Play-In and playoffs</th><td class="no">✗ No</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <h3>Join in 3 steps</h3>
+      <ol class="join-steps">
+        <li><div><strong>Get an account</strong> <span id="account-how"></span></div></li>
+        <li><div><strong>Join your league</strong> If your commissioner sent you an invite link, open it and choose Join league.</div></li>
+        <li><div><strong>Make your picks</strong> You can join mid-season. You start at 0 points.</div></li>
+      </ol>
       <a class="btn" href="index.html">Go to My Picks</a>
-    </div>
+      <p class="hint"><strong>Want your own league?</strong> Once you're signed in, open the menu under your name and choose
+        My leagues. You can run up to 3, with up to 20 players in each.</p>
+    </section>
   </main>
 
   <footer><a href="how-it-works.html">How it works</a> <a href="privacy.html">Privacy</a></footer>

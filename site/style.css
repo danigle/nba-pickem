@@ -175,13 +175,6 @@ h2 {
 .prose p, .prose li { overflow-wrap: anywhere; }
 .prose ul { padding-left: 20px; margin: 0; }
 .prose li + li { margin-top: 6px; }
-.prose ol { padding-left: 22px; margin: 0; }
-/* How it works: the week, step by step. */
-.steps { margin: 0; border-left: 3px solid var(--accent); }
-.steps div { padding: 4px 0 4px 14px; }
-.steps div + div { margin-top: 8px; }
-.steps dt { font-weight: 600; }
-.steps dd { margin: 0; color: var(--muted); }
 footer { padding: 8px 16px 24px; text-align: center; font-size: 0.85rem; }
 footer a { display: inline-block; padding: 6px 10px; }
 .help { font-size: 0.85rem; color: var(--muted); margin: 14px 0 0; text-align: center; }
@@ -341,3 +334,54 @@ select {
   color: var(--text);
   margin-bottom: 12px;
 }
+
+/* ---------- How it works ---------- */
+.rules h3 { margin: 0 0 12px; font: 500 1.25rem/1.2 var(--display); text-transform: uppercase; letter-spacing: 0.03em; }
+.rules .hint { font-size: 0.85rem; margin-top: 12px; }
+.hero { border-top: 4px solid var(--accent); }
+.hero h2 { color: var(--muted); }
+.hero p { margin: 0; }
+.hero .big { margin-bottom: 8px; font: 600 clamp(2rem, 10vw, 3.25rem)/1.1 var(--display); text-transform: uppercase; }
+.hero .big span { display: block; color: var(--accent); }
+
+/* Mon–Wed and Thu–Sun, sized like the days they cover. */
+.week { display: grid; grid-template-columns: 3fr 4fr; gap: 6px; list-style: none; margin: 0; padding: 0; }
+.week li { padding: 12px; border-radius: 8px; font-size: 0.9rem; }
+.week strong { display: block; }
+.week .what { display: block; font: 600 1.75rem/1.2 var(--display); text-transform: uppercase; }
+.pick-days { background: var(--accent); color: var(--accent-text); }
+.game-days { background: var(--locked-bg); border: 1px solid var(--field-line); }
+
+.rules th, .rules td { white-space: normal; }
+.rules th span { white-space: nowrap; }
+.rules tbody th { font-size: 0.9rem; color: var(--text); }
+.rules tbody tr:last-child > * { border-bottom: 0; }
+.points { font: 600 1.5rem/1 var(--display); }
+.chip { display: inline-block; padding: 4px 10px; border-radius: 6px; background: var(--locked-bg); font-weight: 600; font-size: 0.85rem; }
+.chip.correct { background: var(--good); color: var(--good-text); }
+.chip.wrong { background: var(--bad); color: var(--bad-text); }
+.rules .yes, .rules .no { width: 27%; font-weight: 600; }
+.yes { background: var(--good-soft); color: var(--good-line); }
+.no { background: var(--bad-soft); color: var(--bad-line); }
+
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 0 0 12px; }
+.facts div { padding: 12px; background: var(--locked-bg); border-radius: 8px; }
+@media (max-width: 540px) { .facts div:first-child { grid-column: 1 / -1; } }
+.facts dt { font-size: 0.85rem; font-weight: 600; }
+.facts dd { margin: 0; font: 600 2.25rem/1.2 var(--display); color: var(--accent); }
+.facts .note { font: inherit; font-size: 0.85rem; color: var(--text); }
+
+.join-steps { list-style: none; counter-reset: step; margin: 0; padding: 0; }
+.join-steps li { display: flex; gap: 14px; counter-increment: step; }
+.join-steps li + li { margin-top: 14px; }
+.join-steps li::before {
+  content: counter(step);
+  flex: 0 0 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-text);
+  font: 600 1.25rem/40px var(--display);
+  text-align: center;
+}
+.join-steps strong { display: block; }
