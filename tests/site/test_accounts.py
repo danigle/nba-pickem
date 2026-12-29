@@ -3,7 +3,7 @@ import pytest
 from playwright.sync_api import expect
 
 pytestmark = pytest.mark.signed_out
-CONTACT = "mailto:nba-pickem@dackie.org"
+CONTACT = "mailto:nba-pickem@dackie.com"
 
 
 def fill_sign_up(page, email="new@example.com", password="long enough", confirm=None):
@@ -103,4 +103,4 @@ def test_an_invited_stranger_signs_up_picks_a_name_and_joins(page, db):
 def test_privacy_page_needs_no_account(page, db):
     page.goto("/index.html")
     page.get_by_role("link", name="Privacy").click()
-    expect(page.get_by_role("link", name="nba-pickem@dackie.org")).to_have_attribute("href", CONTACT)
+    expect(page.get_by_role("link", name="nba-pickem@dackie.com")).to_have_attribute("href", CONTACT)
