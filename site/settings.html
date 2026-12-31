@@ -48,9 +48,8 @@
       }
       let latest, invite, players;
       try {
-        [[latest], invite, players] = await Promise.all([api("weeks?select=week_num,start_date,end_date,slate_generated_at" +
-          `&league_id=eq.${me.league.league_id}` +
-          "&is_test=eq.false&order=start_date.desc&limit=1"),
+        [latest, invite, players] = await Promise.all([
+          loadLatestWeek(me.league.league_id),
           rpc("get_invite", { p_league_id: me.league.league_id }),
           loadPlayers(me.league.league_id)]);
       } catch (e) {
@@ -60,18 +59,6 @@
       showForm(me.league, latest);
       showInvite(me.league, invite);
       showPlayers(me, players);
-    }
-
-    // When a new games-per-week number starts to count.
-    function startsNote(latest) {
-      const today = todayPT();
-      const thisWeekIsSet = latest?.slate_generated_at && latest.start_date <= today && today <= latest.end_date;
-      if (!latest) return "This league's first games are picked on a Monday.";
-      if (!thisWeekIsSet) return "A change applies to the next slate that's picked. Slates already posted don't change.";
-      const monday = new Date(`${latest.end_date}T12:00:00`);
-      monday.setDate(monday.getDate() + 1);
-      const day = monday.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-      return `Week ${latest.week_num}'s games are already set. A change starts with Week ${latest.week_num + 1}, picked Monday, ${day}.`;
     }
 
     function showForm(league, latest) {
@@ -96,6 +83,11 @@
           <p class="hint" id="size-hint">${esc(startsNote(latest))} Light weeks can have fewer.</p>
           <button class="btn" type="submit">Save settings</button>
         </form>
+        <section class="card" aria-labelledby="weights-title">
+          <h2 id="weights-title">Team weights</h2>
+          <p>Choose how often top teams, or teams you pick, show up in the weekly games.</p>
+          <a class="btn-small" href="weights.html">Change team weights</a>
+        </section>
         <section class="card" id="invite" tabindex="-1" aria-labelledby="invite-title"></section>
         <section class="card" id="players" aria-labelledby="players-title"></section>`;
       const form = main.querySelector("#league");

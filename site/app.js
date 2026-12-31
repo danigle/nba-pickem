@@ -610,6 +610,25 @@ async function loadSlateGames(weekId) {
   return api(`games?id=in.(${ids})&order=tipoff_utc.asc,id.asc`);
 }
 
+// The newest real week, for startsNote(). Undefined before a league's first slate.
+async function loadLatestWeek(leagueId) {
+  const [latest] = await api("weeks?select=week_num,start_date,end_date,slate_generated_at" +
+    `&league_id=eq.${leagueId}&is_test=eq.false&order=start_date.desc&limit=1`);
+  return latest;
+}
+
+// When a changed league setting starts to count.
+function startsNote(latest) {
+  const today = todayPT();
+  const thisWeekIsSet = latest?.slate_generated_at && latest.start_date <= today && today <= latest.end_date;
+  if (!latest) return "This league's first games are picked on a Monday.";
+  if (!thisWeekIsSet) return "A change applies to the next slate that's picked. Slates already posted don't change.";
+  const monday = new Date(`${latest.end_date}T12:00:00`);
+  monday.setDate(monday.getDate() + 1);
+  const day = monday.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  return `Week ${latest.week_num}'s games are already set. A change starts with Week ${latest.week_num + 1}, picked Monday, ${day}.`;
+}
+
 async function loadPlayers(leagueId) {
   return api(`players_public?select=id,display_name&league_id=eq.${leagueId}&order=display_name.asc`);
 }

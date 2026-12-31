@@ -1,4 +1,4 @@
-"""Loads league.toml and slate_prefs.toml."""
+"""Loads league.toml."""
 import tomllib
 from pathlib import Path
 
@@ -7,11 +7,6 @@ HERE = Path(__file__).parent
 
 def load_league():
     with open(HERE / "league.toml", "rb") as f:
-        return tomllib.load(f)
-
-
-def load_prefs():
-    with open(HERE / "slate_prefs.toml", "rb") as f:
         return tomllib.load(f)
 
 

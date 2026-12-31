@@ -210,7 +210,23 @@ footer a { display: inline-block; padding: 6px 10px; }
 .btn-small.danger { color: var(--bad); border-color: var(--bad); }
 .btn-small:disabled { opacity: 0.7; cursor: default; }
 .btn-small:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
+.btn-small.compact { min-height: 28px; padding: 3px 10px; font-size: 0.78rem; border-radius: 6px; }
+a.btn-small { display: inline-flex; align-items: center; text-decoration: none; }
 .card + .card { margin-top: 16px; }
+
+/* Team weights: one choice per row, and a row per weighted team. */
+.back-link { margin: 0 0 8px; }
+.back-link a { display: inline-block; padding: 4px 0; }
+.choices { border: 0; padding: 0; margin: 0; min-width: 0; }
+.choices legend { padding: 0; font-size: 0.85rem; font-weight: 600; color: var(--muted); }
+.card .choices label { display: flex; gap: 12px; align-items: flex-start; margin: 0; padding: 12px 0; font-size: 1rem; color: var(--text); }
+.choices label + label { border-top: 1px solid var(--line); }
+.choices small { display: block; font-size: 0.8rem; font-weight: 400; color: var(--muted); }
+.card .choices input { flex: none; width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--accent); }
+.team-weights .abbr { flex: none; width: 3rem; font: 600 1.25rem var(--display); }
+.team-weights .row-name { flex: 1 1 4rem; font-weight: 400; }
+.team-weights select, .team-weights .hint { flex: 1 0 100%; min-width: 0; margin: 0; }
+#add-button { margin-top: 10px; }
 
 /* Rows with a name on the left and a button on the right: leagues, players. */
 .rows { list-style: none; margin: 0; padding: 0; }
