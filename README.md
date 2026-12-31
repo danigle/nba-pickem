@@ -18,7 +18,7 @@ The project brief and rules are in [`CLAUDE.md`](CLAUDE.md).
 
 ### Supabase (~15 min)
 1. Sign up at supabase.com → **New project**. Free plan; region **West US**; save the database password in your password manager. Leave the Data API enabled.
-2. **SQL Editor → New query:** paste and **Run** each file in `supabase/migrations/`, in order: `001` → `002` → `003` → `004` → `005` → `006` → `007` → `008` → `009` → `010` → `011` → `012`. Each should say "Success. No rows returned." (A live league that predates accounts runs `005` and `006` as part of the [cutover](#cutover-to-accounts-one-time).)
+2. **SQL Editor → New query:** paste and **Run** each file in `supabase/migrations/`, in order: `001` → `002` → `003` → `004` → `005` → `006` → `007` → `008` → `009` → `010` → `011` → `012` → `013`. Each should say "Success. No rows returned." (A live league that predates accounts runs `005` and `006` as part of the [cutover](#cutover-to-accounts-one-time).)
 3. **Check:** Table Editor lists 9 tables, none flagged "RLS disabled". (RLS is switched on by `004`; nothing to toggle by hand.) Security Advisor may flag the views as "Security Definer View". That's intentional: it's how the views show standings without exposing tokens.
 4. **Keys:** Project Settings → API Keys. Note the project URL, the **publishable** key (or legacy anon), and the **secret** key (or legacy service_role).
 
@@ -137,6 +137,18 @@ Each league has its own members, weeks, slates and picks (`010`), and nobody see
 - **Standings in the SQL editor:** read `all_weekly_standings`. `weekly_standings` and `season_standings`
   only show the signed-in player's leagues, so they're empty there.
 
+## Restarting the season standings
+
+For testing: put everyone in one league back to 0 without touching picks. SQL editor only (`013`); commissioners can't.
+```sql
+select id, name from leagues;                    -- find the league's id
+select restart_standings(1, '2027-01-04');       -- count from the week starting that Monday
+select restart_standings(1, null);               -- undo: count every week again
+```
+- Everyone shows 0 as soon as it runs, even if that Monday is still ahead.
+- Picks, Weekly Picks and each week's own table stay as they are. Other leagues aren't affected.
+- The site doesn't say the standings were restarted, so tell the players.
+
 ## Testing with fake games
 
 Actions → **Admin** → `fake-week-create` / `fake-week-finish` / `fake-week-wipe`, or locally:
@@ -169,7 +181,7 @@ account ids or invite links**, and only picks for games that had already tipped 
 plain JSON and are still in the branch's history.
 
 ### Restoring from a backup
-1. Set up a fresh Supabase project and run migrations `001`–`012` (Setup steps 1–3).
+1. Set up a fresh Supabase project and run migrations `001`–`013` (Setup steps 1–3).
 2. Run Admin → `load-data` so the teams and games exist (picks reference them).
 3. Restore (locally, with the three env vars set):
    ```
@@ -198,6 +210,7 @@ plain JSON and are still in the branch's history.
   - `separate_leagues_test.sql`: nobody sees or changes anything in a league they aren't in
   - `create_and_join_test.sql`: creating, inviting, joining and removing, within the limits
   - `sign_up_test.sql`: a new account sees nobody until it joins a league, names are unique per league, deleting an account
+  - `restart_standings_test.sql`: restarting one league's standings from the SQL editor, and undoing it
 
 ```
 pip install -r jobs/requirements-dev.txt
