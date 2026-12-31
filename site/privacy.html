@@ -30,7 +30,7 @@
       <h3>What's kept</h3>
       <ul>
         <li>Your email address and a scrambled (hashed) copy of your password, used only to sign you in.</li>
-        <li>The name you pick, the leagues you're in, and your picks.</li>
+        <li>The name you pick, the leagues you're in, your picks, and the invite link you signed up with.</li>
       </ul>
       <h3>Who sees it</h3>
       <ul>
@@ -40,7 +40,7 @@
       <h3>Services that run the site</h3>
       <ul>
         <li>Supabase stores accounts and picks. GitHub hosts the pages and encrypted weekly backups.</li>
-        <li>Cloudflare checks that a person, not a bot, is signing in or creating an account.</li>
+        <li id="bot-check-note" hidden>Cloudflare checks that a person, not a bot, is signing in or creating an account.</li>
         <li>Umami counts page visits and a few actions, like saving a pick or joining a league. It isn't told your
           name, your email, your league or the team you picked.</li>
       </ul>
@@ -54,6 +54,7 @@
 
   <script src="config.js"></script>
   <script>
+    document.getElementById("bot-check-note").hidden = !PICKEM_CONFIG.turnstileSiteKey;
     const contact = document.getElementById("contact");
     contact.textContent = PICKEM_CONFIG.contactEmail;
     contact.href = `mailto:${PICKEM_CONFIG.contactEmail}`;

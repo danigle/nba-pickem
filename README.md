@@ -18,7 +18,7 @@ The project brief and rules are in [`CLAUDE.md`](CLAUDE.md).
 
 ### Supabase (~15 min)
 1. Sign up at supabase.com → **New project**. Free plan; region **West US**; save the database password in your password manager. Leave the Data API enabled.
-2. **SQL Editor → New query:** paste and **Run** each file in `supabase/migrations/`, in order: `001` → `002` → `003` → `004` → `005` → `006` → `007` → `008` → `009` → `010` → `011` → `012` → `013`. Each should say "Success. No rows returned." (A live league that predates accounts runs `005` and `006` as part of the [cutover](#cutover-to-accounts-one-time).)
+2. **SQL Editor → New query:** paste and **Run** each file in `supabase/migrations/`, in order: `001` → `002` → `003` → `004` → `005` → `006` → `007` → `008` → `009` → `010` → `011` → `012` → `013` → `014`. Each should say "Success. No rows returned." (A live league that predates accounts runs `005` and `006` as part of the [cutover](#cutover-to-accounts-one-time).)
 3. **Check:** Table Editor lists 9 tables, none flagged "RLS disabled". (RLS is switched on by `004`; nothing to toggle by hand.) Security Advisor may flag the views as "Security Definer View". That's intentional: it's how the views show standings without exposing tokens.
 4. **Keys:** Project Settings → API Keys. Note the project URL, the **publishable** key (or legacy anon), and the **secret** key (or legacy service_role).
 
@@ -37,7 +37,7 @@ The project brief and rules are in [`CLAUDE.md`](CLAUDE.md).
 
 ## Accounts
 
-Players sign in with email + password. Visitors can create their own account once [sign-up is open](#opening-sign-up);
+Players sign in with email + password. New players create their own account from an invite link once [sign-up is open](#opening-sign-up);
 until then Daniel creates each one. No emails are sent: players who forget their password email support
 (`contactEmail` in `site/config.js`). Emails stay in Supabase Auth; the league
 tables only store the account id.
@@ -60,15 +60,23 @@ tables only store the account id.
    their own password.
 
 ### Opening sign-up
-Until all of this is done, the site hides "Create an account". In this order:
+**With an invite link (no Turnstile).** A new player opens a league's invite link and creates their own account.
+Supabase asks `check_sign_up()` (`014`) first, and it refuses anyone without a working link. In this order:
+1. Run `supabase/migrations/014_invite_sign_up.sql` in the SQL editor.
+2. **Supabase → Authentication → Hooks:** add a **Before User Created** hook, type Postgres, schema `public`,
+   function `check_sign_up`, enabled. Do this **before** step 3, or anyone can create an account.
+3. **Supabase → Authentication → Sign In / Providers:** turn **off** "Confirm email" (no emails are sent), then turn **on**
+   "Allow new users to sign up". "Create an account" appears on invite links.
+
+If **Add user** in the dashboard is refused while the hook is on, send that person an invite link instead.
+
+**To everyone, later.** Add a bot check before dropping the invite rule:
 1. **Cloudflare → Turnstile → Add widget:** hostname `nba-pickem.dackie.com`, mode Managed. It gives a **site key**
    (public) and a **secret key**.
 2. Put the site key in `site/config.js` (`turnstileSiteKey`) and deploy. Do this **before** step 3, or nobody can sign in.
 3. **Supabase → Project Settings → Authentication → Bot and Abuse Protection:** enable CAPTCHA protection, choose
-   Turnstile, paste the secret key.
-   Sign in on the site to check it.
-4. **Supabase → Authentication → Sign In / Providers:** turn **off** "Confirm email" (no emails are sent), then turn **on**
-   "Allow new users to sign up". "Create an account" appears on the sign-in page.
+   Turnstile, paste the secret key. Sign in on the site to check it.
+4. Turn the `check_sign_up` hook off, set `inviteOnly: false` in `site/config.js` and deploy.
 
 To close sign-up, turn "Allow new users to sign up" off again.
 
@@ -181,7 +189,7 @@ account ids or invite links**, and only picks for games that had already tipped 
 plain JSON and are still in the branch's history.
 
 ### Restoring from a backup
-1. Set up a fresh Supabase project and run migrations `001`–`013` (Setup steps 1–3).
+1. Set up a fresh Supabase project and run migrations `001`–`014` (Setup steps 1–3).
 2. Run Admin → `load-data` so the teams and games exist (picks reference them).
 3. Restore (locally, with the three env vars set):
    ```

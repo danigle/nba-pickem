@@ -107,7 +107,9 @@
     how.innerHTML = `${contactLink("Email support")} for one. You'll get a temporary password and choose your own
       the first time you sign in.`;
     signUpOpen().then((open) => {
-      if (open) how.innerHTML = `Choose <strong>Create an account</strong> on the <a href="index.html">sign-in page</a>.`;
+      if (open && PICKEM_CONFIG.inviteOnly) {
+        how.innerHTML = `Open the invite link from your league's commissioner and choose <strong>Create an account</strong>.`;
+      } else if (open) how.innerHTML = `Choose <strong>Create an account</strong> on the <a href="index.html">sign-in page</a>.`;
     });
   </script>
 </body>

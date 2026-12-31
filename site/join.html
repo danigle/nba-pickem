@@ -39,9 +39,18 @@
     async function init() {
       const me = await startPage(main, {
         needsLeague: false,
-        signInNote: "<strong>You're invited to a league.</strong> Once you're signed in, you can join it.",
+        inviteCode: code,
+        signInNote: "<strong>You're invited to a league.</strong> Once you're signed in, you can join it. <span id=\"no-account\"></span>",
       });
-      if (!me) return;
+      if (!me) {
+        const help = main.querySelector("#no-account");
+        if (help && code) {
+          const text = await signUpOpen() ? "No account yet? Choose Create an account."
+            : `No account yet? ${contactLink("Email support")} to get one, then open this link again.`;
+          if (help.isConnected) help.innerHTML = text;
+        }
+        return;
+      }
       let invite;
       try {
         [invite] = await rpc("preview_invite", { p_code: code });
