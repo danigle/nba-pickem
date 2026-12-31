@@ -39,6 +39,7 @@ See README.md for the full setup steps.
 - **Lock:** each pick locks at that game's tip-off
 - **Pick edits:** players may change a pick any time until that game's tip-off
 - **Pick flow:** each tap saves instantly (no Submit button). Every game card says "✓ Pick saved", "Saving…" or "No pick yet"; the banner confirms each save with team + time, and a failed save is shown in red, in the banner and on the game card, with the previous pick kept.
+- **Team records:** My Picks shows each team's current regular-season record (from `team_records`) under its name; if records can't load, they're left out and picking still works.
 - **Pick visibility:** other players' picks are hidden until that game locks
 - **Postponed/cancelled games:** voided — no point, no penalty
 - **Reminders:** manual (group text) for V1
