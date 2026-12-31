@@ -222,7 +222,7 @@ function showSignIn(main, note = "") {
       <input id="password" name="password" type="password" autocomplete="current-password">
       <div class="bot-check"></div>
       <button class="btn" type="submit">Sign in</button>
-      <p class="help">Forgot your password? ${contactLink("Email Daniel")} from the address you sign in with.</p>
+      <p class="help">Forgot your password? ${contactLink("Email support")} from the address you sign in with.</p>
       <div id="new-here"></div>
     </form>`;
   const form = main.querySelector("#signin");
@@ -230,7 +230,7 @@ function showSignIn(main, note = "") {
   signUpOpen().then((open) => {
     const box = form.querySelector("#new-here");
     if (!open) {
-      box.innerHTML = `<p class="help">New here? ${contactLink("Email Daniel")} for an account.</p>`;
+      box.innerHTML = `<p class="help">New here? ${contactLink("Email support")} for an account.</p>`;
       return;
     }
     box.innerHTML = `<button class="btn secondary" type="button">Create an account</button>`;
@@ -255,7 +255,7 @@ function showSignIn(main, note = "") {
       check.reset();
       formError(main, /captcha/i.test(error.message) ? BOT_CHECK_FAILED
         : /invalid login credentials/i.test(error.message)
-        ? `<strong>Wrong email or password.</strong> Try again, or ${contactLink("email Daniel")} for a new password.`
+        ? `<strong>Wrong email or password.</strong> Try again, or ${contactLink("email support")} for a new password.`
         : `Couldn't sign in: ${esc(error.message)}`, form.password);
       return;
     }
@@ -317,10 +317,10 @@ function showSignUp(main, note = "") {
       const message = error ? error.message : "";
       if (/already registered|already exists/i.test(message)) {
         formError(main, `<strong>That email already has an account.</strong> Sign in instead, or
-          ${contactLink("email Daniel")} for a new password.`, form.email);
+          ${contactLink("email support")} for a new password.`, form.email);
       } else {
         formError(main, /captcha/i.test(message) ? BOT_CHECK_FAILED
-          : `<strong>Account NOT created.</strong> ${esc(message)} ${contactLink("Email Daniel")} if it keeps happening.`);
+          : `<strong>Account NOT created.</strong> ${esc(message)} ${contactLink("Email support")} if it keeps happening.`);
         form.querySelector("button").focus();
       }
       return;

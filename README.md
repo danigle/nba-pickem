@@ -38,7 +38,7 @@ The project brief and rules are in [`CLAUDE.md`](CLAUDE.md).
 ## Accounts
 
 Players sign in with email + password. Visitors can create their own account once [sign-up is open](#opening-sign-up);
-until then Daniel creates each one. No emails are sent: players who forget their password email Daniel
+until then Daniel creates each one. No emails are sent: players who forget their password email support
 (`contactEmail` in `site/config.js`). Emails stay in Supabase Auth; the league
 tables only store the account id.
 

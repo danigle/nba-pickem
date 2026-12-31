@@ -3,7 +3,7 @@ import pytest
 from playwright.sync_api import expect
 
 pytestmark = pytest.mark.signed_out
-CONTACT = "mailto:nba-pickem@dackie.org"
+CONTACT = "mailto:nba-pickem@dackie.com"
 
 
 def fill_sign_up(page, email="new@example.com", password="long enough", confirm=None):
@@ -15,7 +15,7 @@ def fill_sign_up(page, email="new@example.com", password="long enough", confirm=
 
 def test_closed_sign_up_offers_no_form_and_says_who_to_email(page, db):
     page.goto("/index.html")
-    help_link = page.get_by_role("link", name="Email Daniel")
+    help_link = page.get_by_role("link", name="Email support")
     expect(help_link).to_have_count(2)  # forgotten password, new here
     expect(help_link.first).to_have_attribute("href", CONTACT)
     expect(page.get_by_role("button", name="Create an account")).to_have_count(0)
@@ -40,7 +40,7 @@ def test_sign_in_sends_a_fresh_bot_check_token_each_time(page, db):
     page.get_by_label("Password").fill("wrong")
     page.get_by_role("button", name="Sign in").click()
     expect(page.get_by_role("alert")).to_contain_text("Wrong email or password")
-    expect(page.get_by_role("alert").get_by_role("link", name="email Daniel")).to_have_attribute("href", CONTACT)
+    expect(page.get_by_role("alert").get_by_role("link", name="email support")).to_have_attribute("href", CONTACT)
     page.get_by_label("Password").fill("right-password")
     page.get_by_role("button", name="Sign in").click()
     expect(page.locator("#subhead")).to_contain_text("Hi, Daniel")
@@ -103,4 +103,4 @@ def test_an_invited_stranger_signs_up_picks_a_name_and_joins(page, db):
 def test_privacy_page_needs_no_account(page, db):
     page.goto("/index.html")
     page.get_by_role("link", name="Privacy").click()
-    expect(page.get_by_role("link", name="nba-pickem@dackie.org")).to_have_attribute("href", CONTACT)
+    expect(page.get_by_role("link", name="nba-pickem@dackie.com")).to_have_attribute("href", CONTACT)

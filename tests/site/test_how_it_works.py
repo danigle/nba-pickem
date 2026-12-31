@@ -8,7 +8,7 @@ def test_readable_without_an_account_from_the_sign_in_page(page, db):
     page.goto("/index.html")
     page.get_by_role("link", name="See how it works").click()
     expect(page.get_by_role("heading", name="How it works")).to_be_visible()
-    expect(page.locator("main")).to_contain_text("Email Daniel for one")
+    expect(page.locator("main")).to_contain_text("Email support for one")
     assert db.queries == []  # asks the database for nothing
 
 
@@ -17,7 +17,7 @@ def test_says_to_create_an_account_once_sign_up_opens(page, db):
     db.open_sign_up()
     page.goto("/how-it-works.html")
     expect(page.locator("main")).to_contain_text("Choose Create an account on the sign-in page")
-    expect(page.locator("main")).not_to_contain_text("Email Daniel")
+    expect(page.locator("main")).not_to_contain_text("Email support")
 
 
 def test_an_invited_player_can_read_it_and_come_back(page, db):
