@@ -7,11 +7,12 @@ import random
 from collections import Counter
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, time, timedelta
+from itertools import product
 from zoneinfo import ZoneInfo
 
 PT = ZoneInfo("America/Los_Angeles")
 FILL_ATTEMPTS = 200
-TOP_TEAM_BOOST = 2  # top_mode "favor": what a top team's weight is multiplied by in the draw
+TOP_TEAMS = 6  # how many teams, by win %, get the league's top-team weight
 
 
 @dataclass(frozen=True)
@@ -28,33 +29,24 @@ class Game:
 
 @dataclass(frozen=True)
 class Prefs:
-    """How one league's games are picked."""
-    top_teams: int = 6          # how many teams count as top teams; 0 = no special treatment
-    favor_top_teams: bool = False
-    weights: dict = field(default_factory=dict)            # team -> weight; the rest are 1
-    top_team_max_rank: dict = field(default_factory=dict)  # team -> rank it needs to be a top team
-    boosted: frozenset = frozenset()                       # this week's favored top teams
+    """How one league's games are picked: how many chances each team gets in the draw."""
+    top_weight: int = 1                          # for each top team that isn't listed below
+    weights: dict = field(default_factory=dict)  # team -> its own weight; 0 is never
+    always: frozenset = frozenset()              # teams with a game in every slate they can be in
+    tops: frozenset = frozenset()                # this week's top teams
 
     @classmethod
     def from_league(cls, league):
-        """From the league's settings (supabase/migrations/015_team_weights.sql)."""
-        weights, max_rank = {}, {}
-        for team, weight in league["team_weights"].items():
-            if weight == "top3":  # only as the top-team game, and only in the top 3
-                weights[team], max_rank[team] = 0.0, 3
-            else:
-                weights[team] = float(weight)
-                if weight == 0:   # never, not even as the top-team game
-                    max_rank[team] = 0
+        """From the league's settings (supabase/migrations/016_one_weights_list.sql)."""
+        weights = league["team_weights"]
         return cls(
-            top_teams=0 if league["top_mode"] == "off" else league["top_teams"],
-            favor_top_teams=league["top_mode"] == "favor",
-            weights=weights,
-            top_team_max_rank=max_rank,
+            top_weight=league["top_weight"],
+            weights={team: float(w) for team, w in weights.items() if w != "always"},
+            always=frozenset(team for team, w in weights.items() if w == "always"),
         )
 
     def weight(self, team):
-        return self.weights.get(team, 1.0) * (TOP_TEAM_BOOST if team in self.boosted else 1)
+        return self.weights.get(team, self.top_weight if team in self.tops else 1)
 
     def game_weight(self, game):
         return self.weight(game.home) * self.weight(game.away)
@@ -94,15 +86,6 @@ def rank_teams(records, all_teams):
     return sorted(all_teams, key=key)
 
 
-def top_teams(ranking, prefs):
-    tops = set()
-    for rank, team in enumerate(ranking, start=1):
-        cutoff = min(prefs.top_teams, prefs.top_team_max_rank.get(team, prefs.top_teams))
-        if rank <= cutoff:
-            tops.add(team)
-    return tops
-
-
 # ---------- Slate ----------
 
 def pick_slate(pool, ranking, prefs, seed, size=7):
@@ -111,28 +94,15 @@ def pick_slate(pool, ranking, prefs, seed, size=7):
     rng = random.Random(seed)
     notes = []
 
-    # Rule 3: one game featuring a top team. Weights don't apply, but a
-    # weight-0 team may only appear here if it is itself a top team.
-    tops = top_teams(ranking, prefs)
-    top_games = [
-        g for g in pool
-        if tops & set(g.teams)
-        and all(prefs.weight(t) > 0 or t in tops for t in g.teams)
-    ]
-    slate = []
-    if top_games:
-        slate.append(rng.choice(top_games))
-    elif pool:
-        if prefs.top_teams:
-            notes.append("No top-team game available")
+    prefs = replace(prefs, tops=frozenset(ranking[:TOP_TEAMS]))
 
-    if prefs.favor_top_teams:
-        prefs = replace(prefs, boosted=frozenset(tops))
+    # Rule 3: "always" teams come first, a game for each, before anything is drawn.
+    slate = _pick_always(pool, prefs, rng, size, notes) if prefs.always else []
 
     # Rules 4–5: weighted random fill, no team twice.
     slate = _fill_without_repeats(slate, pool, prefs, rng, size)
 
-    # Rule 7: still short → allow repeats, teams weighted above 1 first.
+    # Rule 7: still short → allow repeats, listed teams weighted above 1 first.
     if len(slate) < size:
         slate = _fill_with_repeats(slate, pool, prefs, rng, size, notes)
 
@@ -140,6 +110,30 @@ def pick_slate(pool, ranking, prefs, seed, size=7):
         notes.append(f"Only {len(slate)} eligible games (pool had {len(pool)})")
 
     return sorted(slate, key=lambda g: (g.tipoff_utc, g.id)), notes
+
+
+def _pick_always(pool, prefs, rng, size, notes):
+    """Games that cover the "always" teams: as many of them as fit, with as
+    few repeated teams as possible."""
+    choices = [
+        [g for g in pool if team in g.teams and prefs.game_weight(g) > 0] or [None]
+        for team in sorted(prefs.always)
+    ]
+    options = {}  # cost -> sets of game ids
+    for combo in product(*[[None, *games] if len(prefs.always) > size else games for games in choices]):
+        games = {g.id: g for g in combo if g}
+        if len(games) > size:
+            continue
+        counts = Counter(t for g in games.values() for t in g.teams)
+        cost = (len(prefs.always - set(counts)), sum(n - 1 for n in counts.values()))
+        options.setdefault(cost, set()).add(tuple(sorted(games)))
+    best = min(options)
+    ids = rng.choice(sorted(options[best]))
+    slate = [g for g in pool if g.id in ids]
+    missing = prefs.always - {t for g in slate for t in g.teams}
+    if missing:
+        notes.append(f"No game for always-include teams: {', '.join(sorted(missing))}")
+    return slate
 
 
 def _fill_without_repeats(base, pool, prefs, rng, size):
@@ -178,7 +172,7 @@ def _fill_with_repeats(slate, pool, prefs, rng, size, notes):
         if not candidates:
             break
 
-        # Teams the commissioner weighted above 1 come first, highest weight first.
+        # Listed teams weighted above 1 come first, highest weight first.
         preferred = []
         for favored in sorted({w for w in prefs.weights.values() if w > 1}, reverse=True):
             preferred = [g for g in candidates if any(prefs.weights.get(t) == favored for t in g.teams)]

@@ -20,7 +20,7 @@ def iso_z(dt):
 
 def load_leagues(db):
     """Every league, with the settings its commissioner chose."""
-    leagues = db.select("leagues", [("select", "id,slate_size,top_mode,top_teams,team_weights"),
+    leagues = db.select("leagues", [("select", "id,slate_size,top_weight,team_weights"),
                                     ("order", "id")])
     if not leagues:
         raise SystemExit("No row in leagues; run supabase/migrations/008_league_settings.sql")
@@ -157,7 +157,7 @@ def generate(db, cfg, league, season, week_num, monday, sunday, inputs, dry_run)
     if errors:
         raise RuntimeError("; ".join(errors))
 
-    print(f"Top teams: {sorted(slate.top_teams(ranking, prefs))}")
+    print(f"Top teams: {sorted(ranking[:slate.TOP_TEAMS])}")
     for g in chosen:
         print(f"  {g.tipoff_utc.astimezone(slate.PT):%a %b %d %I:%M %p} PT  {g.away} @ {g.home}")
     for n in notes:
@@ -181,8 +181,8 @@ def generate(db, cfg, league, season, week_num, monday, sunday, inputs, dry_run)
             "slate_size": slate_size,
             "records_season": inputs["records_season"],
             "ranking": ranking,
-            "top_teams": sorted(slate.top_teams(ranking, prefs)),
-            "prefs": {k: league[k] for k in ("top_mode", "top_teams", "team_weights")},
+            "top_teams": sorted(ranking[:slate.TOP_TEAMS]),
+            "prefs": {k: league[k] for k in ("top_weight", "team_weights")},
             "pool_size": len(pool),
             "notes": notes,
         },

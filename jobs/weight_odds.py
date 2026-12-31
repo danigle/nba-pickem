@@ -5,7 +5,7 @@ change to the slate rules.
     python jobs/weight_odds.py    # a few minutes, no network or database
 
 Each figure is the share of 3,000 made-up weeks: about 29 random games Thu-Sun,
-random rankings, one weighted team, everyone else at 1.
+random rankings, one listed team, and the top 6 at the league's top-team weight.
 """
 import json
 import random
@@ -15,8 +15,8 @@ from multiprocessing import Pool
 import slate
 
 TEAMS = [f"T{i:02}" for i in range(30)]
-WEIGHTS = [0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 5]
-MODES = ["off", "one"]  # "favor" is close to "one"
+WEIGHTS = [0.25, 0.5, 1, 2, 3]
+TOP_WEIGHTS = [1, 2, 3]
 THURSDAY = datetime(2026, 11, 5, tzinfo=slate.PT)
 
 
@@ -29,9 +29,9 @@ def made_up_week(rng):
             for i, (home, away, day) in enumerate(pool)]
 
 
-def percent_of_weeks(mode, size, weight, weeks=3000):
+def percent_of_weeks(top_weight, size, weight, weeks=3000):
     rng = random.Random(1)  # the same weeks for every weight, so they compare fairly
-    prefs = slate.Prefs.from_league({"top_mode": mode, "top_teams": 6, "team_weights": {"T00": weight}})
+    prefs = slate.Prefs.from_league({"top_weight": top_weight, "team_weights": {"T00": weight}})
     seen = 0
     for week in range(weeks):
         pool, ranking = made_up_week(rng), rng.sample(TEAMS, 30)
@@ -41,9 +41,9 @@ def percent_of_weeks(mode, size, weight, weeks=3000):
 
 
 if __name__ == "__main__":
-    jobs = [(mode, size, weight) for mode in MODES for size in range(1, 11) for weight in WEIGHTS]
+    jobs = [(top, size, weight) for top in TOP_WEIGHTS for size in range(1, 11) for weight in WEIGHTS]
     with Pool() as p:
         results = dict(zip(jobs, p.starmap(percent_of_weeks, jobs, chunksize=1)))
     print("weights:", WEIGHTS)
-    for mode in MODES:
-        print(mode, json.dumps([[results[mode, size, w] for w in WEIGHTS] for size in range(1, 11)]))
+    for top in TOP_WEIGHTS:
+        print(top, json.dumps([[results[top, size, w] for w in WEIGHTS] for size in range(1, 11)]))

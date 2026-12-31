@@ -66,22 +66,23 @@ See README.md for the full setup steps.
 
 ## Slate Selection Rules
 1. Pull all eligible regular-season games tipping off Thu–Sun (PT) of the week
-2. Rank teams by win % → "top teams" = the best 1–6, set per league (6 by default)
-3. Include at least 1 game featuring a top team, unless the league chose "No special treatment"
+2. Rank teams by win % → "top teams" = the best 6
+3. Pick a game for each "Always" team first
 4. Fill the remaining slots at random, weighted by the league's team weights (see below)
 5. No team appears twice in one week
 6. **Light weeks:** if the pool has fewer than 7 games, use every eligible game. If the pool has 0 games (e.g., All-Star break), the week has no slate — UI and standings must handle an empty week.
-7. **Relaxing rule 5:** if 7 games can't be found without a repeat team, relax the no-repeat rule before cutting games. Teams weighted above 1× get the repeat first, highest weight first.
+7. **Relaxing rule 5:** if 7 games can't be found without a repeat team, relax the no-repeat rule before cutting games. Listed teams weighted above 1× get the repeat first, highest weight first.
 8. Seeded random (seed = season + week number) so any slate can be regenerated. Sort the candidate games by id before shuffling. Store the generated slate plus a snapshot of the inputs (top-team list, weights) — don't rely on regeneration matching after records change.
 9. Generate Monday morning (PT), after Sunday's games are final
 10. Weeks 1–3: use LAST season's final records; after that, current records
 
 ### Team Weights (per league, decided Dec 30 2026)
-Each commissioner sets these on `site/weights.html`, linked from League settings. Stored on `leagues` (015); replaced `jobs/slate_prefs.toml`.
-- **Top teams (`top_mode`):** `off` = no special treatment; `one` = at least one top-team game (default); `favor` = that, and top teams count 2× in the random fill. `top_teams` = 1–6; the page hides it when `off`.
-- **Team weights (`team_weights`):** at most **3 teams** per league, each 0.25× to 5×, `"top3"` (only as the top-team game, and only while ranked top 3 or in a tighter `top_teams`) or 0 (never, not even as the top-team game). Unlisted teams are 1×. A game's weight is its two teams' weights multiplied.
-- Weights apply to the random fill only (rule 4), not to choosing the top-team game (rule 3).
-- **League 1:** Kings 2×, Lakers `"top3"`.
+Each commissioner sets these on `site/weights.html`, linked from League settings. Stored on `leagues` (015, 016); replaced `jobs/slate_prefs.toml`.
+One draw, one rule: a weight is how many chances a team gets. (The guaranteed top-team game and its settings lasted a few hours; Daniel found two sets of rules confusing. The guarantee did little: about 99% of weeks have a top-6 team anyway.)
+- **Top 6 (`top_weight`):** 1, 2 (default) or 3, for each top-6 team that isn't listed.
+- **Listed teams (`team_weights`):** at most **3 per league**, each `"always"`, 3, 2, 0.5, 0.25 or 0 (never). A listed team uses its own weight *instead of* the top 6 weight; they don't stack. Everyone else is 1×. A game's weight is its two teams' weights multiplied.
+- **Always:** a game every week the team plays Thu–Sun. If they can't all fit in the slate, a random set does; they may share a repeated opponent, but never bring in a Never team.
+- **League 1:** Kings 2×, Lakers 0.25×, top 6 2×.
 - New rule types must stay deterministic under the seed. After a rule change, rerun `jobs/weight_odds.py` and update `ODDS` in `site/weights.html`.
 
 ## Stack ($0)
@@ -126,12 +127,12 @@ Each commissioner sets these on `site/weights.html`, linked from League settings
 - `league_invites` (league_id, code) — readable by no API role; never back it up (the backup branch is public)
 - `weeks` (league_id, season, week_num, start_date, end_date, slate_generated_at, slate_inputs jsonb, is_test)
 - `slate_games` (week_id, game_id)
-- `leagues` (name, slate_size, commissioner_id → players, standings_from [null = count every week], top_mode, top_teams, team_weights) — read and changed only through functions
+- `leagues` (name, slate_size, commissioner_id → players, standings_from [null = count every week], top_weight, team_weights) — read and changed only through functions
 - `players` (display_name, user_id → auth.users, must_change_password, access_token [unused after the cutover]) — readable by no API role
 - `picks` (league_id, player_id, game_id, picked_team_id, created_at, updated_at) — PK(league_id, player_id, game_id); never readable by anon
 - views: `players_public`, `team_records`, `pick_results` + `all_weekly_standings` (internal, every league), `weekly_standings`, `season_standings`
 - functions (the only way the site touches picks): `get_me()`, `submit_pick(game_id, team_id)` (one-league players) and `submit_pick(league_id, game_id, team_id)`, `my_league_ids()`, `get_my_picks(week_id)`, `get_week_picks(week_id)`, `password_changed()`, `create_player(name)`, `change_name(name)`; internal: `save_pick`, `current_player_id`; leagues: `get_my_leagues`, `create_league`, `preview_invite`, `join_league`; commissioner only: `update_league`, `get_invite`, `replace_invite`, `remove_member`, `get_team_weights`, `update_team_weights`; commissioner (SQL editor): `link_account`, `reset_password`, `delete_account`, `restart_standings`
-- migrations: 001–004 V1; 005 accounts (alongside private links); 006 cutover (drops the link functions; everything members only); 007 `reset_password()` also ends the player's sessions; 008 `leagues` + League settings page; 009 `change_name()`; 010 separate leagues (members, weeks, slates, picks per league); 011 create, invite, join, remove; 012 sign-up, names unique per league, `delete_account`; 013 `restart_standings()` (testing: season standings count from a chosen Monday); 014 `check_sign_up()` (Supabase Auth's Before User Created hook: an account needs a working invite link); 015 team weights per league
+- migrations: 001–004 V1; 005 accounts (alongside private links); 006 cutover (drops the link functions; everything members only); 007 `reset_password()` also ends the player's sessions; 008 `leagues` + League settings page; 009 `change_name()`; 010 separate leagues (members, weeks, slates, picks per league); 011 create, invite, join, remove; 012 sign-up, names unique per league, `delete_account`; 013 `restart_standings()` (testing: season standings count from a chosen Monday); 014 `check_sign_up()` (Supabase Auth's Before User Created hook: an account needs a working invite link); 015 team weights per league; 016 one weights list (top 6 weight, "always"; drops the top-team settings)
 - Test data: season 0, negative game ids, is_test = true (`jobs/fake_week.py wipe` removes it)
 
 ## Build Order
@@ -157,7 +158,7 @@ Accounts (mid-season, decided Dec 22), then multiple leagues (started Dec 28).
    - Help text: "Forgot your password? Email support."
    - Mockups approved Dec 22: sign in, wrong password, set your password, signed-in account menu (Change password / Sign out), old-link notice.
 2. **Multiple leagues** (moved up from the offseason, Dec 28 2026: build now, open to the public last). Three stages: separate the leagues (010), create and join for existing members, then public sign-up. Each league has its own slate and settings:
-   - **Commissioner controls:** team preferences (weights, top-team overrides, repeat priority), games per week (slate size, guardrail 1–10) and max league size (players). Pick days stay fixed: Thu–Sun games, Mon–Wed pick window. The top-team pool is per league since 015 (top 1–6).
+   - **Commissioner controls:** team preferences (weights, top-team overrides, repeat priority), games per week (slate size, guardrail 1–10) and max league size (players). Pick days stay fixed: Thu–Sun games, Mon–Wed pick window. The top 6 weight is per league (016).
    - **League creation:** anyone with an account (since 011).
    - **Players** can join several leagues. Picks are stored per league, since the same game can be in two leagues' slates.
    - **Slates:** one per league per week, seeded by league + season + week. Game data stays shared (one balldontlie ingest).

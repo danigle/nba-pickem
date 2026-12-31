@@ -60,7 +60,7 @@ class FakeSupabase:
         tipoff = (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()
         self.games = [self.game(10, SAC, BOS, tipoff), self.game(11, LAL, DEN, tipoff)]
         self.league = {"league_id": 1, "name": "NBA Pick'em", "slate_size": 7, "is_commissioner": False}
-        self.weights = {"top_mode": "one", "top_teams": 6, "team_weights": {"LAL": "top3", "SAC": 2}}
+        self.weights = {"top_weight": 2, "team_weights": {"LAL": 0.25, "SAC": 2}}
         self.me = {"player_id": 1, "display_name": "Daniel", "must_change_password": False}
         self.others = []      # the player's other leagues, shaped like self.league
         self.players = [{"id": 1, "display_name": "Daniel"}]
