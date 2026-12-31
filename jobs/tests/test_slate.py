@@ -1,4 +1,5 @@
 from collections import Counter
+from dataclasses import replace
 from datetime import date, datetime, timedelta, timezone
 
 import slate
@@ -10,11 +11,11 @@ TEAMS = ["ATL", "BOS", "BKN", "CHA", "CHI", "CLE", "DAL", "DEN", "DET", "GSW",
 T0 = datetime(2026, 10, 22, 23, 0, tzinfo=timezone.utc)
 
 
-def league_prefs(weights=None, mode="one", top=6):
-    return Prefs.from_league({"top_mode": mode, "top_teams": top, "team_weights": weights or {}})
+def league_prefs(weights=None, top=2):
+    return Prefs.from_league({"top_weight": top, "team_weights": weights or {}})
 
 
-PREFS = league_prefs({"SAC": 2, "LAL": "top3"})  # the original league's
+PREFS = league_prefs({"SAC": 2, "LAL": 0})
 
 
 def make_pool(pairs):
@@ -65,14 +66,6 @@ def test_rank_teams_by_pct_then_wins():
     assert ranking == ["OKC", "BOS", "SAC", "ATL"]  # .857, .833 (10 W), .833 (5 W), 0-0
 
 
-def test_lakers_top_team_only_if_top_three():
-    ranking = ["OKC", "BOS", "DEN", "LAL", "CLE", "NYK", "SAC"]
-    assert "LAL" not in slate.top_teams(ranking, PREFS)
-    assert slate.top_teams(ranking, PREFS) == {"OKC", "BOS", "DEN", "CLE", "NYK"}
-    ranking = ["OKC", "LAL", "BOS", "DEN", "CLE", "NYK"]
-    assert "LAL" in slate.top_teams(ranking, PREFS)
-
-
 # ---------- Slate ----------
 
 def test_full_week_has_seven_games_no_repeats():
@@ -96,34 +89,10 @@ def test_different_seeds_differ():
     assert len(slates) > 1
 
 
-def test_includes_a_top_team_game():
-    ranking = top_six_then_rest(["OKC", "BOS", "DEN", "CLE", "NYK", "HOU"])
-    for week in range(1, 30):
-        games, _ = slate.pick_slate(full_week_pool(), ranking, PREFS, f"2026-{week}")
-        assert teams_in(games).keys() & set(ranking[:6])
-
-
-def test_lakers_never_in_random_fill():
+def test_a_never_team_is_never_picked():
     for week in range(1, 60):
         games, _ = slate.pick_slate(full_week_pool(), TEAMS, PREFS, f"2026-{week}")
         assert "LAL" not in teams_in(games)
-
-
-def test_lakers_can_be_top_team_game_when_top_three():
-    pool = make_pool([("LAL", "ATL"), ("BOS", "CHA"), ("CHI", "CLE"), ("DAL", "DEN"),
-                      ("DET", "GSW"), ("HOU", "IND"), ("LAC", "MEM"), ("MIA", "MIL")])
-    ranking = top_six_then_rest(["LAL", "OKC", "SAS", "POR", "UTA", "WAS"])  # none of the others play
-    games, _ = slate.pick_slate(pool, ranking, PREFS, "2026-5")
-    assert "LAL" in teams_in(games)
-
-
-def test_lakers_game_not_pulled_in_by_opponent_top_team():
-    # BOS is a top team but its only game is vs LAL (not top 3) → not eligible.
-    pool = make_pool([("BOS", "LAL"), ("CHI", "CLE"), ("DAL", "DEN")])
-    ranking = top_six_then_rest(["OKC", "SAS", "BOS", "POR", "UTA", "LAL"])
-    games, notes = slate.pick_slate(pool, ranking, PREFS, "2026-5")
-    assert "LAL" not in teams_in(games)
-    assert "No top-team game available" in notes
 
 
 def test_kings_weight_favors_kings():
@@ -131,7 +100,7 @@ def test_kings_weight_favors_kings():
     for week in range(1, 201):
         games, _ = slate.pick_slate(full_week_pool(), TEAMS, PREFS, f"2026-{week}")
         kings_weeks += "SAC" in teams_in(games)
-    neutral = league_prefs({"LAL": "top3"})
+    neutral = league_prefs({"LAL": 0})
     neutral_weeks = sum(
         "SAC" in teams_in(slate.pick_slate(full_week_pool(), TEAMS, neutral, f"2026-{w}")[0])
         for w in range(1, 201))
@@ -166,14 +135,6 @@ def test_relaxing_prefers_kings():
     assert any("Relaxed" in n for n in notes)
 
 
-def test_lakers_never_repeat():
-    # LAL is the only top-team game (rank 1); the other LAL game can't be added.
-    pairs = [("LAL", "ATL"), ("LAL", "BOS"), ("CHA", "CHI")]
-    ranking = top_six_then_rest(["LAL", "OKC", "SAS", "POR", "UTA", "WAS"])
-    games, _ = slate.pick_slate(make_pool(pairs), ranking, PREFS, "2026-9")
-    assert teams_in(games)["LAL"] == 1
-
-
 # ---------- Team weights ----------
 
 def count_weeks(prefs, team, weeks=200):
@@ -183,35 +144,87 @@ def count_weeks(prefs, team, weeks=200):
 
 def test_never_means_never_even_for_the_best_team():
     assert count_weeks(league_prefs({"ATL": 0}), "ATL") == 0  # TEAMS doubles as the ranking: ATL is 1st
-    assert count_weeks(league_prefs({"ATL": 0}, mode="favor"), "ATL") == 0
-
-
-def test_only_if_top_three_follows_a_tighter_top_teams_setting():
-    ranking = ["OKC", "BOS", "LAL", "DEN"]
-    lakers = {"LAL": "top3"}
-    assert "LAL" in slate.top_teams(ranking, league_prefs(lakers, top=3))
-    assert "LAL" not in slate.top_teams(ranking, league_prefs(lakers, top=2))
-    assert "LAL" not in slate.top_teams(ranking, league_prefs(lakers, mode="off"))
+    assert count_weeks(league_prefs({"ATL": 0}, top=3), "ATL") == 0
 
 
 def test_low_and_high_weights():
-    low, normal, high = (count_weeks(league_prefs(w), "SAC") for w in ({"SAC": 0.25}, {}, {"SAC": 5}))
+    low, normal, high = (count_weeks(league_prefs(w), "SAC") for w in ({"SAC": 0.25}, {}, {"SAC": 3}))
     assert low < normal < high
 
 
-def test_top_team_modes():
-    def top_games(mode):
-        prefs, tops = league_prefs(mode=mode, top=4), set(TEAMS[:4])
-        slates = [slate.pick_slate(full_week_pool(), TEAMS, prefs, f"2026-{w}")[0] for w in range(200)]
-        return [sum(bool(tops & set(g.teams)) for g in s) for s in slates]
-    off, one, favor = top_games("off"), top_games("one"), top_games("favor")
-    assert min(off) == 0 and min(one) >= 1 and min(favor) >= 1
-    assert sum(off) < sum(one) < sum(favor)
+# ---------- "Always" teams ----------
+
+ALWAYS = league_prefs({"SAC": "always"})
 
 
-def test_off_says_nothing_about_a_missing_top_team_game():
-    _, notes = slate.pick_slate(make_pool([("ATL", "BOS")]), TEAMS, league_prefs(mode="off"), "2026-5")
-    assert not any("top-team" in n for n in notes)
+def test_always_means_every_week_with_a_game():
+    assert count_weeks(ALWAYS, "SAC") == 200
+    assert count_weeks(league_prefs({"SAC": "always"}, top=1), "SAC") == 200
+    games, notes = slate.pick_slate(make_pool([("ATL", "BOS")]), TEAMS, ALWAYS, "2026-5")
+    assert len(games) == 1 and "No game for always-include teams: SAC" in notes
+
+
+def test_three_always_teams_without_repeats():
+    prefs = league_prefs({"SAC": "always", "DEN": "always", "MIA": "always"})
+    for week in range(100):
+        games, _ = slate.pick_slate(full_week_pool(), TEAMS, prefs, f"2026-{week}")
+        teams = teams_in(games)
+        assert len(games) == 7 and max(teams.values()) == 1
+        assert {"SAC", "DEN", "MIA"} <= teams.keys()
+
+
+def test_two_always_teams_playing_each_other_use_one_game():
+    pool = make_pool([("SAC", "DEN"), ("SAC", "ATL"), ("DEN", "BOS"), ("CHI", "CLE")])
+    prefs = league_prefs({"SAC": "always", "DEN": "always"})
+    for week in range(20):  # either their game together, or one each: never the same team twice
+        games, _ = slate.pick_slate(pool, TEAMS, prefs, f"2026-{week}", 2)
+        assert {"SAC", "DEN"} <= teams_in(games).keys() and max(teams_in(games).values()) == 1
+
+
+def test_always_teams_share_an_opponent_if_they_must():
+    pool = make_pool([("SAC", "ATL"), ("DEN", "ATL"), ("CHI", "CLE")])
+    games, _ = slate.pick_slate(pool, TEAMS, league_prefs({"SAC": "always", "DEN": "always"}), "2026-5", 2)
+    assert {"SAC", "DEN"} <= teams_in(games).keys()
+
+
+def test_more_always_teams_than_games():
+    prefs = league_prefs({"SAC": "always", "DEN": "always", "MIA": "always"})
+    picked = set()
+    for week in range(60):
+        games, notes = slate.pick_slate(full_week_pool(), TEAMS, prefs, f"2026-{week}", 1)
+        assert len(games) == 1 and any("always-include" in n for n in notes)
+        picked |= {"SAC", "DEN", "MIA"} & teams_in(games).keys()
+    assert picked == {"SAC", "DEN", "MIA"}  # they take turns
+
+
+def test_always_never_brings_in_a_never_team():
+    pool = make_pool([("SAC", "LAL"), ("CHI", "CLE")])
+    games, _ = slate.pick_slate(pool, TEAMS, league_prefs({"SAC": "always", "LAL": 0}), "2026-5")
+    assert "LAL" not in teams_in(games)
+
+
+def test_same_seed_same_slate_with_always_teams():
+    prefs = league_prefs({"SAC": "always", "DEN": "always", "ATL": 0.25})
+    a, _ = slate.pick_slate(full_week_pool(), TEAMS, prefs, "2026-5")
+    b, _ = slate.pick_slate(list(reversed(full_week_pool())), TEAMS, prefs, "2026-5")
+    assert [g.id for g in a] == [g.id for g in b]
+
+
+# ---------- Top teams ----------
+
+def test_top_teams_get_more_chances():
+    ranking = top_six_then_rest(["OKC", "UTA", "DEN", "CHI", "MIA", "SAC"])
+    def weeks_with(team, prefs):
+        return sum(team in teams_in(slate.pick_slate(full_week_pool(), ranking, prefs, f"2026-{w}")[0])
+                   for w in range(300))
+    for team, helped in (("OKC", True), ("SAC", True), ("PHX", False)):  # 1st, 6th, and not a top team
+        normal, double = weeks_with(team, league_prefs(top=1)), weeks_with(team, league_prefs(top=2))
+        assert (double > normal + 20) == helped, team
+
+
+def test_a_listed_team_uses_its_own_weight_not_the_top_team_weight():
+    prefs = replace(league_prefs({"ATL": 0.25}, top=3), tops=frozenset(TEAMS[:6]))
+    assert (prefs.weight("ATL"), prefs.weight("BOS"), prefs.weight("WAS")) == (0.25, 3, 1)
 
 
 def test_repeats_go_to_the_highest_weight_first():

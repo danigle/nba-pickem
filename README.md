@@ -17,7 +17,7 @@ The project brief and rules are in [`CLAUDE.md`](CLAUDE.md).
 
 ### Supabase (~15 min)
 1. Sign up at supabase.com → **New project**. Free plan; region **West US**; save the database password in your password manager. Leave the Data API enabled.
-2. **SQL Editor → New query:** paste and **Run** each file in `supabase/migrations/`, in order: `001` → `002` → `003` → `004` → `005` → `006` → `007` → `008` → `009` → `010` → `011` → `012` → `013` → `014` → `015`. Each should say "Success. No rows returned." (A live league that predates accounts runs `005` and `006` as part of the [cutover](#cutover-to-accounts-one-time).)
+2. **SQL Editor → New query:** paste and **Run** each file in `supabase/migrations/`, in order: `001` → `002` → `003` → `004` → `005` → `006` → `007` → `008` → `009` → `010` → `011` → `012` → `013` → `014` → `015` → `016`. Each should say "Success. No rows returned." (A live league that predates accounts runs `005` and `006` as part of the [cutover](#cutover-to-accounts-one-time).)
 3. **Check:** Table Editor lists 9 tables, none flagged "RLS disabled". (RLS is switched on by `004`; nothing to toggle by hand.) Security Advisor may flag the views as "Security Definer View". That's intentional: it's how the views show standings without exposing tokens.
 4. **Keys:** Project Settings → API Keys. Note the project URL, the **publishable** key (or legacy anon), and the **secret** key (or legacy service_role).
 
@@ -121,12 +121,11 @@ The commissioner sets the **league name** and **games per week** (1–10) on the
 **League settings**. Nobody else sees the page, and the database refuses anyone else's changes.
 A new number of games applies to the next slate generated; a posted slate never changes.
 
-**Team weights** (League settings → Change team weights, `015`) decide which games are picked. Changes apply to the next slate.
-- **Top teams:** no special treatment, at least one top-team game a week (the default), or that plus 2× chances
-  for top teams in the other games. "Top" is the best 1 to 6 teams by win %.
-- **Up to 3 teams** can get a weight from 0.25× to 5×, "Only if top 3", or "Never". The rest are 1×.
+**Team weights** (League settings → Change team weights) set each team's chances in the weekly draw. Changes apply to the next slate.
+- **Top 6 teams** by win %: 1×, 2× (the default) or 3×.
+- **Up to 3 teams** can have their own weight: Always, 3×, 2×, ½×, ¼× or Never. It replaces the top 6 weight. The rest are 1×.
 - The "% of weeks" estimates come from `python jobs/weight_odds.py`. Rerun it after changing the slate rules.
-- **Upgrading a live league:** run `015` *before* merging, or the next slate job fails.
+- **Upgrading a live league:** run `016`, then merge right away. The page needs both, and so does the Monday slate job.
 
 `008` makes the player named Daniel the commissioner. In a new database, where players are added
 after the migrations (or to hand the league over), run this in the SQL editor:
@@ -194,7 +193,7 @@ account ids or invite links**, and only picks for games that had already tipped 
 plain JSON and are still in the branch's history.
 
 ### Restoring from a backup
-1. Set up a fresh Supabase project and run migrations `001`–`015` (Setup steps 1–3).
+1. Set up a fresh Supabase project and run migrations `001`–`016` (Setup steps 1–3).
 2. Run Admin → `load-data` so the teams and games exist (picks reference them).
 3. Restore (locally, with the three env vars set):
    ```
@@ -224,7 +223,7 @@ plain JSON and are still in the branch's history.
   - `create_and_join_test.sql`: creating, inviting, joining and removing, within the limits
   - `sign_up_test.sql`: a new account sees nobody until it joins a league, names are unique per league, deleting an account
   - `restart_standings_test.sql`: restarting one league's standings from the SQL editor, and undoing it
-  - `team_weights_test.sql`: only a league's own commissioner sees or changes its weights, within the limits
+  - `team_weights_test.sql`, `one_weights_list_test.sql`: only a league's own commissioner sees or changes its weights, within the limits
 
 ```
 pip install -r jobs/requirements-dev.txt

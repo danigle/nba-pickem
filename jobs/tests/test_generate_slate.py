@@ -5,9 +5,9 @@ import pytest
 import generate_slate
 
 
-def league_row(league_id, slate_size=7, top_mode="one", top_teams=6, team_weights=None):
-    return {"id": league_id, "slate_size": slate_size, "top_mode": top_mode,
-            "top_teams": top_teams, "team_weights": team_weights or {}}
+def league_row(league_id, slate_size=7, top_weight=2, team_weights=None):
+    return {"id": league_id, "slate_size": slate_size, "top_weight": top_weight,
+            "team_weights": team_weights or {}}
 
 
 class FakeDb:
@@ -159,11 +159,10 @@ def test_each_league_gets_its_own_slate(monkeypatch):
 
 def test_each_league_uses_its_own_weights(monkeypatch):
     db = MemoryDb({1: 7, 2: 7})
-    db.settings[2] = {"top_mode": "off", "team_weights": {"WAS": 0, "UTA": 0, "TOR": 0}}
+    db.settings[2] = {"top_weight": 1, "team_weights": {"WAS": 0, "UTA": 0, "TOR": 0}}
     run(monkeypatch, db)
-    assert db.weeks[1]["slate_inputs"]["prefs"] == {"top_mode": "one", "top_teams": 6, "team_weights": {}}
-    assert db.weeks[2]["slate_inputs"]["prefs"] == {**db.settings[2], "top_teams": 6}
-    assert db.weeks[1]["slate_inputs"]["top_teams"] and not db.weeks[2]["slate_inputs"]["top_teams"]
+    assert db.weeks[1]["slate_inputs"]["prefs"] == {"top_weight": 2, "team_weights": {}}
+    assert db.weeks[2]["slate_inputs"]["prefs"] == db.settings[2]
     blocked = {g["id"] for g in db.games if {g["home_team_id"], g["away_team_id"]} & {28, 29, 30}}
     assert not blocked & {g["game_id"] for g in db.slate(2)}
 

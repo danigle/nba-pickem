@@ -25,11 +25,10 @@ def test_reached_from_league_settings_and_shows_what_is_saved(page, db):
     db.league["is_commissioner"] = True
     page.goto("/settings.html")
     page.get_by_role("link", name="Change team weights").click()
-    expect(page.get_by_label("At least one top-team game")).to_be_checked()
-    expect(page.get_by_label("Which teams count")).to_have_value("6")
+    expect(page.get_by_label("Weight for the top 6 teams")).to_have_value("2")
     expect(page.get_by_label("Weight for the Sacramento Kings")).to_have_value("2")
-    expect(page.get_by_label("Weight for the Los Angeles Lakers")).to_have_value("top3")
-    expect(page.locator("#effect-SAC")).to_have_text("In about 64% of weeks. A normal team: 47%.")
+    expect(page.get_by_label("Weight for the Los Angeles Lakers")).to_have_value("0.25")
+    expect(page.locator("#effect-SAC")).to_have_text("In about 62% of weeks. A 1× team: 43%.")
     page.get_by_role("link", name="League settings").click()
     expect(page.get_by_label("League name")).to_be_visible()
 
@@ -43,24 +42,24 @@ def test_other_players_see_no_form(page, db):
 
 def test_saves_every_choice(weights_page, db):
     page = weights_page
-    page.get_by_label("At least one, and favor top teams").check()
-    page.get_by_label("Which teams count").select_option("2")
-    page.get_by_label("Weight for the Sacramento Kings").select_option("0.25")
-    expect(page.locator("#effect-LAL")).to_contain_text("ranked in the top 2")
+    page.get_by_label("Weight for the top 6 teams").select_option("3")
+    page.get_by_label("Weight for the Sacramento Kings").select_option("always")
+    expect(page.locator("#effect-SAC")).to_have_text("Every week they play Thursday to Sunday.")
+    page.get_by_label("Weight for the Los Angeles Lakers").select_option("0")
+    expect(page.locator("#effect-LAL")).to_have_text("Never picked.")
     save(page)
-    assert db.weights == {"top_mode": "favor", "top_teams": 2, "team_weights": {"LAL": "top3", "SAC": 0.25}}
+    assert db.weights == {"top_weight": 3, "team_weights": {"LAL": 0, "SAC": "always"}}
     expect(page.get_by_role("button", name="Save weights")).to_be_focused()
 
 
-def test_no_special_treatment_hides_the_top_teams_menu(weights_page, db):
+def test_the_top_team_weight_changes_everyones_odds(weights_page, db):
     page = weights_page
-    page.get_by_label("No special treatment").check()
-    expect(page.get_by_label("Which teams count")).to_be_hidden()
-    expect(page.locator("#effect-LAL")).to_contain_text("Never picked while")
-    save(page)
-    assert (db.weights["top_mode"], db.weights["top_teams"]) == ("off", 6)
-    page.get_by_label("At least one top-team game").check()
-    expect(page.get_by_label("Which teams count")).to_be_visible()
+    expect(page.locator("#effect-top")).to_contain_text("Each is in about 62% of weeks. A 1× team: 43%.")
+    page.get_by_label("Weight for the top 6 teams").select_option("1")
+    expect(page.locator("#effect-top")).to_contain_text("No extra chances")
+    expect(page.locator("#effect-SAC")).to_have_text("In about 66% of weeks. A 1× team: 47%.")
+    page.get_by_role("button", name="Remove Sacramento Kings").click()  # redraws the list
+    expect(page.get_by_label("Weight for the top 6 teams")).to_have_value("1")
 
 
 def test_three_teams_at_most_and_removing_one_makes_room(weights_page, db):
@@ -69,7 +68,7 @@ def test_three_teams_at_most_and_removing_one_makes_room(weights_page, db):
     expect(page.locator("#team-status")).to_contain_text("Choose a team")
     add(page, "Denver Nuggets")
     expect(page.get_by_label("Weight for the Denver Nuggets")).to_be_focused()
-    expect(page.locator("#add")).to_contain_text("3 of 3 used")
+    expect(page.locator("#add")).to_contain_text("3 of 3 teams added")
     expect(page.get_by_label("Add a team")).to_have_count(0)
 
     page.get_by_role("button", name="Remove Los Angeles Lakers").click()
@@ -83,19 +82,20 @@ def test_three_teams_at_most_and_removing_one_makes_room(weights_page, db):
 def test_a_failed_save_is_announced_and_keeps_the_choices(weights_page, db):
     page = weights_page
     db.fail("update_team_weights")
-    page.get_by_label("Weight for the Sacramento Kings").select_option("5")
+    page.get_by_label("Weight for the Sacramento Kings").select_option("3")
     page.get_by_role("button", name="Save weights").click()
     expect(page.get_by_role("alert")).to_contain_text("Weights NOT saved: database is down")
-    expect(page.get_by_label("Weight for the Sacramento Kings")).to_have_value("5")
+    expect(page.get_by_label("Weight for the Sacramento Kings")).to_have_value("3")
     db.failing.clear()
     save(page)
     expect(page.get_by_role("alert")).to_be_empty()
-    assert db.weights["team_weights"]["SAC"] == 5
+    assert db.weights["team_weights"]["SAC"] == 3
 
 
-def test_one_game_a_week_says_weights_do_nothing(page, db):
+def test_says_when_always_teams_cannot_all_fit(page, db):
     db.league |= {"is_commissioner": True, "slate_size": 1}
+    db.weights["team_weights"] = {"LAL": "always", "SAC": "always"}
     page.goto("/weights.html")
-    expect(page.locator("#effect-SAC")).to_contain_text("No effect")
-    page.get_by_label("No special treatment").check()
-    expect(page.locator("#effect-SAC")).to_have_text("In about 14% of weeks. A normal team: 7%.")
+    expect(page.locator("#effect-SAC")).to_contain_text("fits in 1 game a week")
+    page.get_by_label("Weight for the Los Angeles Lakers").select_option("0.5")
+    expect(page.locator("#effect-SAC")).to_have_text("Every week they play Thursday to Sunday.")
