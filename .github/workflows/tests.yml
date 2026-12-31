@@ -75,4 +75,6 @@ jobs:
             -f supabase/migrations/012_sign_up.sql \
             -f supabase/tests/sign_up_test.sql \
             -f supabase/migrations/013_restart_standings.sql \
-            -f supabase/tests/restart_standings_test.sql
+            -f supabase/tests/restart_standings_test.sql \
+            -f supabase/migrations/014_invite_sign_up.sql \
+            -f supabase/tests/invite_sign_up_test.sql

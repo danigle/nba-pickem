@@ -41,7 +41,8 @@ function track(event) {
 
 // needsLeague: false for the pages a player in no league can still use.
 // signInNote: HTML shown above the sign-in form.
-async function startPage(main, { needsLeague = true, signInNote = "" } = {}) {
+// inviteCode: from an invite link; lets a visitor create an account.
+async function startPage(main, { needsLeague = true, signInNote = "", inviteCode = "" } = {}) {
   if (!isConfigured()) {
     showNotice(main, "<strong>Not connected yet.</strong> The database is still being set up. Check back soon.");
     return null;
@@ -51,7 +52,7 @@ async function startPage(main, { needsLeague = true, signInNote = "" } = {}) {
   if (!data.session) {
     showSignIn(main, oldLink
       ? "<strong>Private links have been retired.</strong> Sign in with your email instead. Your picks and points are all still here."
-      : signInNote);
+      : signInNote, inviteCode);
     return null;
   }
   let me, leagues;
@@ -135,11 +136,12 @@ function contactLink(text) {
 
 // Can visitors create an account? Supabase has the switch (Authentication → Sign In
 // / Providers), so opening or closing sign-up needs no site change. It also needs
-// "Confirm email" off, since no emails are sent, and the bot check set up.
+// "Confirm email" off, since no emails are sent, and either invite-only sign-up
+// or the bot check set up.
 let signUpCheck;
 function signUpOpen() {
   signUpCheck ??= (async () => {
-    if (!CFG.turnstileSiteKey) return false;
+    if (!CFG.inviteOnly && !CFG.turnstileSiteKey) return false;
     try {
       const res = await fetch(`${CFG.supabaseUrl}/auth/v1/settings`, { headers: { apikey: CFG.supabaseAnonKey } });
       const settings = await res.json();
@@ -207,7 +209,7 @@ const BOT_CHECK_FAILED = "<strong>The bot check didn't finish.</strong> Reload t
   "An ad blocker or VPN can get in its way.";
 
 // note: HTML shown above the form, on both the sign-in and create-account views.
-function showSignIn(main, note = "") {
+function showSignIn(main, note = "", inviteCode = "") {
   document.title = "Sign in · NBA Pick'em";
   main.innerHTML = `
     ${note ? `<div class="notice">${note}</div>` : ""}
@@ -233,9 +235,14 @@ function showSignIn(main, note = "") {
       box.innerHTML = `<p class="help">New here? ${contactLink("Email support")} for an account.</p>`;
       return;
     }
+    if (CFG.inviteOnly && !inviteCode) {
+      box.innerHTML = `<p class="help">New here? Open your invite link to create an account. No link? Ask your
+        league's commissioner for one.</p>`;
+      return;
+    }
     box.innerHTML = `<button class="btn secondary" type="button">Create an account</button>`;
     box.querySelector("button").addEventListener("click", () => {
-      showSignUp(main, note);
+      showSignUp(main, note, inviteCode);
       main.querySelector("#email").focus();
     });
   });
@@ -264,7 +271,7 @@ function showSignIn(main, note = "") {
   });
 }
 
-function showSignUp(main, note = "") {
+function showSignUp(main, note = "", inviteCode = "") {
   document.title = "Create an account · NBA Pick'em";
   main.innerHTML = `
     ${note ? `<div class="notice">${note}</div>` : ""}
@@ -289,7 +296,7 @@ function showSignUp(main, note = "") {
   const form = main.querySelector("#signup");
   const check = botCheck(form.querySelector(".bot-check"));
   main.querySelector("#to-signin").addEventListener("click", () => {
-    showSignIn(main, note);
+    showSignIn(main, note, inviteCode);
     main.querySelector("#email").focus();
   });
   form.addEventListener("submit", async (e) => {
@@ -310,7 +317,9 @@ function showSignUp(main, note = "") {
     }
     setBusy(form, "Creating…");
     const captchaToken = await check.token();
-    const { data, error } = await sb.auth.signUp({ email, password, options: { captchaToken } });
+    const { data, error } = await sb.auth.signUp({
+      email, password, options: { captchaToken, data: { invite_code: inviteCode } },  // see check_sign_up()
+    });
     if (error || !data.session) {
       setBusy(form, null);
       check.reset();

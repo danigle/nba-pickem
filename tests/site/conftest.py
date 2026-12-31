@@ -65,6 +65,7 @@ class FakeSupabase:
         self.players = [{"id": 1, "display_name": "Daniel"}]
         self.invites = {"abc123": {"league_id": 2, "name": "Second League", "players": 4, "is_member": False}}
         self.code = "firstcode"
+        self.invite_only = True
         self.site_key = ""    # Turnstile's; empty = sign-up closed, as in config.js until launch
         self.auth_settings = {"disable_signup": True, "mailer_autoconfirm": False}
         self.auth_calls = []  # (path, body) for every sign-in and sign-up
@@ -109,13 +110,16 @@ class FakeSupabase:
         return f"{resource}:{key}" if key else resource
 
     # ---------- Accounts ----------
-    def open_sign_up(self):
-        self.site_key = "test-key"
+    def open_sign_up(self, invite_only=False):
+        """Invite links only, with no bot check (how it launches), or to everyone, with one."""
+        self.invite_only = invite_only
+        self.site_key = "" if invite_only else "test-key"
         self.auth_settings = {"disable_signup": False, "mailer_autoconfirm": True}
 
     def handle_config(self, route):
         route.fulfill(content_type="text/javascript",
-                      body=CONFIG.replace('turnstileSiteKey: ""', f'turnstileSiteKey: "{self.site_key}"'))
+                      body=CONFIG.replace('turnstileSiteKey: ""', f'turnstileSiteKey: "{self.site_key}"')
+                      .replace("inviteOnly: true", f"inviteOnly: {str(self.invite_only).lower()}"))
 
     def handle_turnstile(self, route):
         """A stand-in bot check: a new token right away, or nothing if self.bot_check fails."""
@@ -139,6 +143,8 @@ class FakeSupabase:
         token = body.get("gotrue_meta_security", {}).get("captcha_token")
         if self.site_key and not token:
             route.fulfill(status=400, json={"code": "captcha_failed", "message": "captcha protection: request disallowed (no captcha_token found)"})
+        elif path == "signup" and self.invite_only and body["data"]["invite_code"] not in self.invites:
+            route.fulfill(status=403, json={"code": "hook_error", "message": "This invite link no longer works. Ask the commissioner for a new one."})
         elif path == "signup" and body["email"] == "taken@example.com":
             route.fulfill(status=422, json={"code": "user_already_exists", "message": "User already registered"})
         elif path == "token" and body["password"] != "right-password":

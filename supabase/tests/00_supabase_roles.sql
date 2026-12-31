@@ -2,6 +2,7 @@
 create role anon nologin;
 create role authenticated nologin;
 create role service_role nologin bypassrls;  -- the Python jobs
+create role supabase_auth_admin nologin;  -- Supabase Auth, which calls our sign-up check
 grant usage on schema public to anon, authenticated, service_role;
 
 -- Like Supabase: new tables and functions in public are granted to the API roles

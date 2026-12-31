@@ -101,6 +101,40 @@ def test_an_invited_stranger_signs_up_picks_a_name_and_joins(page, db):
     assert db.auth_calls[0][1]["gotrue_meta_security"]["captcha_token"].startswith("token-")
 
 
+def test_invite_link_sign_up_needs_no_bot_check(page, db):
+    db.open_sign_up(invite_only=True)
+    db.me = db.league = None
+    page.goto("/join.html#abc123")
+    expect(page.locator(".notice")).to_contain_text("No account yet? Choose Create an account.")
+    page.get_by_role("button", name="Create an account").click()
+    page.get_by_role("button", name="I have an account").click()  # there and back keeps the invite
+    page.get_by_role("button", name="Create an account").click()
+    fill_sign_up(page)
+    page.get_by_label("Name", exact=True).fill("Zed")
+    page.get_by_role("button", name="Continue").click()
+    page.get_by_role("button", name="Join league").click()
+    expect(page.locator("h1")).to_have_text("🏀 Second League")
+    assert db.auth_calls[0][1]["data"] == {"invite_code": "abc123"}
+
+
+def test_without_an_invite_link_there_is_no_sign_up_form(page, db):
+    db.open_sign_up(invite_only=True)
+    for path in ("/index.html", "/join.html"):
+        page.goto(path)
+        expect(page.locator("#new-here")).to_contain_text("Open your invite link to create an account")
+        expect(page.get_by_role("button", name="Create an account")).to_have_count(0)
+    page.goto("/how-it-works.html")
+    expect(page.locator("main")).to_contain_text("Open the invite link from your league's commissioner")
+
+
+def test_a_replaced_invite_link_is_explained(page, db):
+    db.open_sign_up(invite_only=True)
+    page.goto("/join.html#old")
+    page.get_by_role("button", name="Create an account").click()
+    fill_sign_up(page)
+    expect(page.get_by_role("alert")).to_contain_text("This invite link no longer works")
+
+
 def test_privacy_page_needs_no_account(page, db):
     page.goto("/index.html")
     page.get_by_role("link", name="Privacy").click()
