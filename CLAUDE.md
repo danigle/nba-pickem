@@ -43,7 +43,7 @@ See README.md for the full setup steps.
 - **Postponed/cancelled games:** voided — no point, no penalty
 - **Reminders:** manual (group text) for V1
 - **Onboarding:** until sign-up opens, Daniel creates each account (Supabase Auth → Add user), links it with `link_account()` and texts the player the site address + a temporary password; they set their own on first sign-in. Resets: `reset_password()`. (Before the accounts cutover: private `?t=` links.)
-- **Sign-up:** visitors create their own account (email + password, no confirmation email) once Daniel opens it: README → Opening sign-up. Supabase holds the switch; the site shows the form only when sign-up is on, "Confirm email" is off and `turnstileSiteKey` is set. **No emails are sent for now** (decided Dec 28 2026): every help message says to email Daniel (`contactEmail` in `site/config.js`).
+- **Sign-up:** visitors create their own account (email + password, no confirmation email) once Daniel opens it: README → Opening sign-up. Supabase holds the switch; the site shows the form only when sign-up is on, "Confirm email" is off and `turnstileSiteKey` is set. **No emails are sent for now** (decided Dec 28 2026): every help message says "Email support" (`contactEmail` in `site/config.js`).
 - **Names:** a new account picks a name first (`create_player`) and can change it (account menu → Change name): up to 20 characters, no invisible characters, unique **within each league** regardless of capitalization. The rules live in `tidy_name()`, `change_name()` and `join_league()`; no index enforces them. No separate team name.
 - **How it works page:** `site/how-it-works.html`, public (no sign-in), linked from the footer, the sign-in form and the invite page. It states the rules above in plain words: change it whenever a rule changes.
 - **Late joiners:** allowed; they start at 0 points.
@@ -157,7 +157,7 @@ Accounts (mid-season, decided Dec 22), then multiple leagues (started Dec 28).
    - **Accounts only after a Monday cutover:** private `?t=` links stop working; old links show "Private links have been retired. Sign in…".
    - **Members only:** My Picks, Weekly Picks and Standings all require sign-in.
    - **Front end:** Supabase's official JS library (supabase-js), version-pinned and saved in `site/`: an approved exception to "no JS libraries". Umami gets `data-exclude-hash="true"` too.
-   - Help text: "Forgot your password? Email Daniel." (was "Text Daniel" until Dec 28)
+   - Help text: "Forgot your password? Email support."
    - Mockups approved Dec 22: sign in, wrong password, set your password, signed-in account menu (Change password / Sign out), old-link notice.
 2. **Multiple leagues** (moved up from the offseason, Dec 28 2026: build now, open to the public last). Three stages: separate the leagues (010), create and join for existing members, then public sign-up. Each league has its own slate and settings:
    - **Commissioner controls:** team preferences (weights, top-team overrides, repeat priority), games per week (slate size, guardrail 1–10) and max league size (players). Pick days stay fixed: Thu–Sun games, Mon–Wed pick window. The top-team pool (top 6) stays global.

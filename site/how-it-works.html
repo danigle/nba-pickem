@@ -104,7 +104,7 @@
     // No startPage(): anyone can read this page. How to get an account follows the
     // same switch as the sign-in page, so opening sign-up needs no edit here.
     const how = document.getElementById("account-how");
-    how.innerHTML = `${contactLink("Email Daniel")} for one. You'll get a temporary password and choose your own
+    how.innerHTML = `${contactLink("Email support")} for one. You'll get a temporary password and choose your own
       the first time you sign in.`;
     signUpOpen().then((open) => {
       if (open) how.innerHTML = `Choose <strong>Create an account</strong> on the <a href="index.html">sign-in page</a>.`;
