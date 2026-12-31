@@ -90,6 +90,7 @@ def test_an_invited_stranger_signs_up_picks_a_name_and_joins(page, db):
     page.goto("/join.html#abc123")
     page.get_by_role("button", name="Create an account").click()
     expect(page.locator("main")).to_contain_text("You're invited to a league")
+    expect(page.locator("main")).not_to_contain_text("No account yet?")
     fill_sign_up(page)
     page.get_by_label("Name", exact=True).fill("Zed")
     page.get_by_role("button", name="Continue").click()

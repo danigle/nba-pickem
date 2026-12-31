@@ -131,11 +131,11 @@
       const box = main.querySelector("#invite");
       box.innerHTML = `
         <h2 id="invite-title">Invite players</h2>
+        <div id="new-players"></div>
         <label for="invite-link">Invite link</label>
         <input id="invite-link" type="text" readonly aria-describedby="invite-hint"
                value="${esc(new URL(`join.html#${code}`, location.href).href)}">
-        <p class="hint" id="invite-hint">Anyone with this link can join, up to 20 players.
-          <span id="new-players"></span></p>
+        <p class="hint" id="invite-hint">Up to 20 players per league.</p>
         <div class="invite-actions">
           <button type="button" class="btn-small" id="copy">Copy link</button>
           <button type="button" class="btn-small" id="replace">Replace link</button>
@@ -143,8 +143,9 @@
         <p class="hint" id="invite-status" role="status"></p>`;
       signUpOpen().then((open) => {
         box.querySelector("#new-players").innerHTML = open
-          ? "New to the site? They can create an account from the link."
-          : `New to the site? They need an account first: ${contactLink("email support")}.`;
+          ? `<p>Anyone with this link can join. New players can create an account from it.</p>`
+          : `<p><strong>This link only works for people who already have an account.</strong>
+              New players can't create one yet. ${contactLink("Email support")} to get them one first.</p>`;
       });
       const link = box.querySelector("#invite-link");
       const status = box.querySelector("#invite-status");

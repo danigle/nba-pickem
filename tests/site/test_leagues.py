@@ -87,8 +87,19 @@ def test_dead_and_already_used_links(page, db):
 def test_signed_out_invite_asks_to_sign_in_and_keeps_the_link(page, db):
     page.goto("/join.html#abc123")
     expect(page.locator("main")).to_contain_text("You're invited to a league. Once you're signed in, you can join it.")
+    expect(page.locator(".notice")).to_contain_text("No account yet? Email support to get one, then open this link again.")
     expect(page.get_by_label("Email")).to_be_visible()
     assert page.url.endswith("#abc123")
+
+
+def test_settings_say_who_the_invite_link_works_for(page, db):
+    db.league["is_commissioner"] = True
+    page.goto("/settings.html")
+    expect(page.locator("#invite")).to_contain_text("only works for people who already have an account")
+    db.open_sign_up()
+    page.reload()
+    expect(page.locator("#invite")).to_contain_text("New players can create an account from it")
+    expect(page.locator("#invite")).not_to_contain_text("already have an account")
 
 
 def test_a_player_in_no_league_is_told_what_to_do(page, db):
