@@ -36,6 +36,7 @@ do $$ begin
   if (select count(*) from get_week_picks(1) where game_id = 2) <> 2 then raise exception 'FAIL: locked picks hidden from members'; end if;
   if (select points from season_standings where display_name = 'Daniel') <> 1 then raise exception 'FAIL: standings after cutover'; end if;
   if (select count(*) from games) <> 6 or (select count(*) from teams) <> 4 then raise exception 'FAIL: members read schedule'; end if;
+  if not exists (select 1 from team_records where wins + losses > 0) then raise exception 'FAIL: members read team records'; end if;
   raise notice 'ok: after cutover, players pick, see locked picks and standings';
 end $$;
 reset role;

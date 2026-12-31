@@ -276,11 +276,12 @@ a.btn-small { display: inline-flex; align-items: center; text-decoration: none; 
   font-size: 1.45rem;
   line-height: 1.2;
 }
-.team-btn .name { display: block; font-size: 0.78rem; color: var(--muted); }
+.team-btn .name, .team-btn .record { display: block; font-size: 0.78rem; color: var(--muted); }
+.team-btn .record { font-variant-numeric: tabular-nums; }
 .team-btn .score { display: block; font-weight: 600; font-variant-numeric: tabular-nums; }
 
 .team-btn.picked { border-color: var(--accent); background: var(--accent); color: var(--accent-text); }
-.team-btn.picked .name { color: inherit; opacity: 0.85; }
+.team-btn.picked .name, .team-btn.picked .record { color: inherit; opacity: 0.85; }
 .team-btn:disabled { cursor: default; }
 .team-btn:disabled:not(.picked) { background: var(--locked-bg); }
 .team-btn.picked.correct { background: var(--good); border-color: var(--good); color: var(--good-text); }

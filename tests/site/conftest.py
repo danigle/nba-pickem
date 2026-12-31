@@ -72,6 +72,7 @@ class FakeSupabase:
         self.auth_calls = []  # (path, body) for every sign-in and sign-up
         self.bot_check = "ok"
         self.queries = []     # every data request: "name?query" or "name {body}"
+        self.records = [{"team_id": SAC, "wins": 18, "losses": 12}, {"team_id": BOS, "wins": 24, "losses": 7}]
         self.picks = {}
         self.saves = []       # submit_pick calls the "database" accepted, in order
         self.failing = set()
@@ -210,6 +211,7 @@ class FakeSupabase:
             "get_invite": self.code,
             "get_team_weights": [self.weights],
             "teams": TEAMS,
+            "team_records": self.records,
             "weeks": self.weeks,
             "players_public": [{"id": 1, "display_name": self.me["display_name"] if self.me else "Daniel"}, *self.players[1:]],
             "season_standings": [{"display_name": "Daniel", "points": 50}],

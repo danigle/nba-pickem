@@ -93,3 +93,19 @@ def test_game_locks_on_refresh_after_tipoff(page, db):
     expect(team(page, "SAC")).to_be_disabled()
     expect(card(page)).to_contain_text("Locked")
     expect(team(page, "DEN")).to_be_enabled()
+
+
+def test_each_team_shows_its_record_this_season(page, db):
+    page.goto("/index.html")
+    expect(team(page, "SAC").locator(".record")).to_contain_text("18-12")
+    expect(page.get_by_role("button", name="BOS Celtics 24 wins, 7 losses")).to_be_visible()
+    expect(team(page, "DEN").locator(".record")).to_contain_text("0-0")  # no finished games yet
+    assert "team_records?select=team_id,wins,losses&season=eq.2026" in db.queries
+
+
+def test_picks_still_work_when_records_do_not_load(page, db):
+    db.fail("team_records")
+    page.goto("/index.html")
+    team(page, "SAC").click()
+    expect(card(page)).to_contain_text("✓ Pick saved")
+    expect(page.locator(".record")).to_have_count(0)

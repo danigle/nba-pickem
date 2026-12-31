@@ -595,6 +595,17 @@ async function loadTeams() {
   return Object.fromEntries(rows.map((t) => [t.id, t]));
 }
 
+// Each team's wins and losses in one season: team_id -> { wins, losses }. Null if
+// they can't load: records are extra, so picks must still work without them.
+async function loadRecords(season) {
+  try {
+    const rows = await api(`team_records?select=team_id,wins,losses&season=eq.${season}`);
+    return Object.fromEntries(rows.map((r) => [r.team_id, r]));
+  } catch {
+    return null;
+  }
+}
+
 // One league's weeks. If the league didn't load, the first league's.
 async function loadWeeks(league) {
   const weeks = await api("weeks?select=id,league_id,season,week_num,start_date,end_date,is_test" +
