@@ -60,6 +60,7 @@ class FakeSupabase:
         tipoff = (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()
         self.games = [self.game(10, SAC, BOS, tipoff), self.game(11, LAL, DEN, tipoff)]
         self.league = {"league_id": 1, "name": "NBA Pick'em", "slate_size": 7, "is_commissioner": False}
+        self.weights = {"top_mode": "one", "top_teams": 6, "team_weights": {"LAL": "top3", "SAC": 2}}
         self.me = {"player_id": 1, "display_name": "Daniel", "must_change_password": False}
         self.others = []      # the player's other leagues, shaped like self.league
         self.players = [{"id": 1, "display_name": "Daniel"}]
@@ -183,6 +184,9 @@ class FakeSupabase:
         if resource == "update_league":
             args = json.loads(route.request.post_data)
             self.league |= {"name": args["p_name"], "slate_size": args["p_slate_size"]}
+        if resource == "update_team_weights":
+            args = json.loads(route.request.post_data)
+            self.weights = {k: args[f"p_{k}"] for k in self.weights}
         if resource == "create_player":
             self.me = {"player_id": 1, "must_change_password": False,
                        "display_name": json.loads(route.request.post_data)["p_name"]}
@@ -204,6 +208,7 @@ class FakeSupabase:
             "change_name": self.me and self.me["display_name"],
             "get_my_leagues": [lg for lg in [self.league, *self.others] if lg],
             "get_invite": self.code,
+            "get_team_weights": [self.weights],
             "teams": TEAMS,
             "weeks": self.weeks,
             "players_public": [{"id": 1, "display_name": self.me["display_name"] if self.me else "Daniel"}, *self.players[1:]],

@@ -19,17 +19,12 @@ def iso_z(dt):
 
 
 def load_leagues(db):
-    """Every league, with the games per week its commissioner set."""
-    leagues = db.select("leagues", [("select", "id,slate_size"), ("order", "id")])
+    """Every league, with the settings its commissioner chose."""
+    leagues = db.select("leagues", [("select", "id,slate_size,top_mode,top_teams,team_weights"),
+                                    ("order", "id")])
     if not leagues:
         raise SystemExit("No row in leagues; run supabase/migrations/008_league_settings.sql")
     return leagues
-
-
-def load_prefs(league_id, config_toml):
-    """(raw settings, Prefs). Only the house league has preferences; the rest are neutral."""
-    raw = config.load_prefs() if league_id == config_toml["house_league_id"] else {}
-    return raw, slate.Prefs.from_dict(raw)
 
 
 def seed_for(league_id, season, week_num, config_toml):
@@ -145,10 +140,10 @@ def load_inputs(db, cfg, season, week_num, monday):
 
 def generate(db, cfg, league, season, week_num, monday, sunday, inputs, dry_run):
     """Pick and save one league's slate."""
-    prefs_raw, prefs = load_prefs(league["id"], cfg)
-    unknown = prefs.team_names() - inputs["teams"]
+    prefs = slate.Prefs.from_league(league)
+    unknown = set(league["team_weights"]) - inputs["teams"]
     if unknown:
-        raise RuntimeError(f"slate_prefs.toml has unknown teams: {sorted(unknown)}")
+        raise RuntimeError(f"leagues.team_weights has unknown teams: {sorted(unknown)}")
     seed = seed_for(league["id"], season, week_num, cfg)
     slate_size, pool, ranking = league["slate_size"], inputs["pool"], inputs["ranking"]
     chosen, notes = slate.pick_slate(pool, ranking, prefs, seed, slate_size)
@@ -187,7 +182,7 @@ def generate(db, cfg, league, season, week_num, monday, sunday, inputs, dry_run)
             "records_season": inputs["records_season"],
             "ranking": ranking,
             "top_teams": sorted(slate.top_teams(ranking, prefs)),
-            "prefs": prefs_raw,
+            "prefs": {k: league[k] for k in ("top_mode", "top_teams", "team_weights")},
             "pool_size": len(pool),
             "notes": notes,
         },

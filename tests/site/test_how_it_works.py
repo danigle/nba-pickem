@@ -28,7 +28,7 @@ def test_an_invited_player_can_read_it_and_come_back(page, db):
     expect(page.locator("main")).to_contain_text("Join Second League")
 
 
-@pytest.mark.parametrize("path", ["index", "picks", "standings", "leagues", "settings", "join", "privacy", "how-it-works"])
+@pytest.mark.parametrize("path", ["index", "picks", "standings", "leagues", "settings", "weights", "join", "privacy", "how-it-works"])
 def test_every_footer_links_to_it(page, db, path):
     page.goto(f"/{path}.html")
     expect(page.locator("footer").get_by_role("link", name="How it works")).to_have_attribute("href", "how-it-works.html")

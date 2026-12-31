@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#141b2d">
+  <title>Team weights · NBA Pick'em</title>
+  <link rel="stylesheet" href="style.css">
+  <!-- Umami analytics. data-exclude-search and data-exclude-hash keep tokens in
+       URLs (old ?t= links, sign-in codes) out of recorded URLs and referrers; never remove them. -->
+  <script defer src="https://cloud.umami.is/script.js" data-website-id="4d8ccc58-86e2-4606-b4e5-d0b2fccf5b35" data-domains="nba-pickem.dackie.com" data-exclude-search="true" data-exclude-hash="true"></script>
+</head>
+<body>
+  <header>
+    <div class="head-row">
+      <h1>🏀 NBA Pick'em</h1>
+      <div class="account" id="account"></div>
+    </div>
+    <nav>
+      <a href="index.html">My Picks</a>
+      <a href="picks.html">Weekly Picks</a>
+      <a href="standings.html">Standings</a>
+    </nav>
+  </header>
+  <main></main>
+
+  <footer><a href="how-it-works.html">How it works</a> <a href="privacy.html">Privacy</a></footer>
+
+  <script src="config.js"></script>
+  <script src="vendor/supabase-js-2.120.0.js"></script>
+  <script src="app.js"></script>
+  <script>
+    // How a league's weekly games are picked. The database decides who can save and
+    // checks every value (update_team_weights); the rules are in jobs/slate.py.
+    const main = document.querySelector("main");
+    const MAX_TEAMS = 3;
+    const WEIGHTS = [
+      ["5", "5× · five times the chances"],
+      ["4", "4× · four times the chances"],
+      ["3", "3× · three times the chances"],
+      ["2", "2× · twice the chances"],
+      ["1.5", "1.5× · half again the chances"],
+      ["0.75", "0.75× · three quarters of the chances"],
+      ["0.5", "0.5× · half the chances"],
+      ["0.25", "0.25× · a quarter of the chances"],
+      ["top3", "Only if top 3"],
+      ["0", "Never"],
+    ];
+    const MODES = [
+      ["off", "No special treatment", "All games are drawn randomly, unless given additional team weights (see below)."],
+      ["one", "At least one top-team game", "The rest are drawn randomly, unless given additional team weights (see below)."],
+      ["favor", "At least one, and favor top teams", "Top teams also count 2× in the draw for the other games."],
+    ];
+
+    // Percent of weeks a team is in the slate, from jobs/weight_odds.py. One row per
+    // games-per-week (1 to 10), one column per weight in ODDS_WEIGHTS.
+    const ODDS_WEIGHTS = ["0.25", "0.5", "0.75", "1", "1.5", "2", "3", "4", "5"];
+    const ODDS = {
+      off: [
+        [2, 4, 6, 7, 10, 14, 19, 23, 27],
+        [5, 8, 11, 15, 21, 26, 34, 41, 47],
+        [7, 12, 16, 20, 29, 36, 45, 52, 59],
+        [9, 15, 21, 27, 37, 44, 55, 62, 68],
+        [11, 19, 27, 34, 45, 52, 63, 69, 75],
+        [14, 24, 33, 41, 52, 59, 70, 76, 80],
+        [17, 28, 39, 47, 58, 66, 75, 80, 83],
+        [21, 34, 46, 54, 64, 72, 79, 83, 86],
+        [27, 41, 52, 60, 70, 76, 82, 85, 87],
+        [36, 51, 61, 68, 76, 80, 84, 86, 88]],
+      one: [
+        [7, 7, 7, 7, 7, 7, 7, 7, 7],
+        [9, 10, 12, 14, 17, 20, 24, 28, 32],
+        [10, 14, 17, 20, 26, 30, 38, 44, 49],
+        [13, 19, 23, 27, 35, 41, 50, 57, 63],
+        [16, 23, 28, 34, 42, 49, 59, 66, 71],
+        [18, 28, 35, 41, 50, 58, 67, 74, 78],
+        [21, 33, 41, 47, 57, 64, 72, 78, 82],
+        [25, 38, 46, 53, 63, 70, 77, 82, 85],
+        [30, 44, 54, 60, 69, 74, 80, 84, 87],
+        [39, 53, 62, 67, 74, 79, 82, 85, 87]],
+    };
+
+    async function init() {
+      const me = await startPage(main);
+      if (!me) return;
+      if (!me.league) {
+        showNotice(main, "Couldn't load the team weights. Reload the page to try again.", true);
+        return;
+      }
+      if (!me.league.is_commissioner) {
+        showNotice(main, "Only the commissioner can change team weights.");
+        return;
+      }
+      let latest, settings, teams;
+      try {
+        [latest, [settings], teams] = await Promise.all([
+          loadLatestWeek(me.league.league_id),
+          rpc("get_team_weights", { p_league_id: me.league.league_id }),
+          loadTeams()]);
+      } catch (e) {
+        showNotice(main, `Couldn't load the team weights: ${esc(e.message)}`, true);
+        return;
+      }
+      showForm(me.league, settings, latest, Object.values(teams).sort((a, b) => a.full_name.localeCompare(b.full_name)));
+    }
+
+    function showForm(league, settings, latest, teams) {
+      // Abbreviation -> weight as text ("2", "top3"), in the order shown.
+      const weights = new Map(Object.entries(settings.team_weights).map(([team, w]) => [team, String(w)]));
+      const byAbbr = Object.fromEntries(teams.map((t) => [t.abbreviation, t]));
+
+      main.innerHTML = `
+        <p class="back-link"><a href="settings.html">‹ League settings</a></p>
+        <div class="notice">${esc(startsNote(latest))}</div>
+        <div id="form-error" role="alert"></div>
+        <div id="form-status" role="status"></div>
+        <form id="weights" novalidate>
+          <section class="card" aria-labelledby="top-title">
+            <h2 id="top-title">Top teams</h2>
+            <fieldset class="choices">
+              <legend>In each week's games</legend>
+              ${MODES.map(([value, label, note]) => `
+                <label><input type="radio" name="topMode" value="${value}"${value === settings.top_mode ? " checked" : ""}>
+                  <span>${label}<small>${note}</small></span></label>`).join("")}
+            </fieldset>
+            <div id="top-count">
+              <label for="top-teams">Which teams count as top teams</label>
+              <select id="top-teams" name="topTeams">
+                ${[1, 2, 3, 4, 5, 6].map((n) => `<option value="${n}"${n === settings.top_teams ? " selected" : ""}>Top ${n} by win %</option>`).join("")}
+              </select>
+            </div>
+          </section>
+          <section class="card" aria-labelledby="teams-title">
+            <h2 id="teams-title" tabindex="-1">Team weights</h2>
+            <p>A weight is how many chances a team's games get in the random draw.
+              <strong>2×</strong> means twice the chances of a normal team.</p>
+            <p class="hint">Every team is 1× (normal) unless it's listed here. You can list up to ${MAX_TEAMS}.</p>
+            <ul class="rows team-weights" id="team-list"></ul>
+            <p class="hint" id="team-status" role="status"></p>
+            <div id="add"></div>
+            <button class="btn" type="submit">Save weights</button>
+          </section>
+        </form>`;
+      const form = main.querySelector("#weights");
+      const list = form.querySelector("#team-list");
+      const add = form.querySelector("#add");
+      const teamStatus = form.querySelector("#team-status");
+      const status = main.querySelector("#form-status");
+
+      // What a weight comes to, in weeks.
+      function effect(weight) {
+        const mode = form.topMode.value;
+        const top = Number(form.topTeams.value);
+        if (weight === "0") return "Never picked, even as the top-team game.";
+        if (weight === "top3") {
+          return mode === "off" ? "Never picked while top teams get no special treatment."
+            : `Only as the top-team game, when ranked in the top ${Math.min(3, top)}.`;
+        }
+        const row = ODDS[mode === "off" ? "off" : "one"][league.slate_size - 1];
+        const odds = (w) => row[ODDS_WEIGHTS.indexOf(w)];
+        if (mode !== "off" && league.slate_size === 1) return "No effect: your one game a week is the top-team game.";
+        return `In about ${odds(weight)}% of weeks. A normal team: ${odds("1")}%.`;
+      }
+
+      function showEffects() {
+        form.querySelector("#top-count").hidden = form.topMode.value === "off";
+        list.querySelectorAll("li").forEach((li) => {
+          li.querySelector(".hint").textContent = effect(weights.get(li.dataset.team));
+        });
+      }
+
+      function showTeams() {
+        list.innerHTML = [...weights].map(([abbr, weight]) => {
+          const team = byAbbr[abbr];
+          return `<li data-team="${esc(abbr)}">
+            <span class="abbr" aria-hidden="true">${esc(abbr)}</span><span class="row-name">${esc(team.name)}</span>
+            <button type="button" class="btn-small compact">Remove<span class="sr-only"> ${esc(team.full_name)}</span></button>
+            <select aria-label="Weight for the ${esc(team.full_name)}" aria-describedby="effect-${esc(abbr)}">
+              ${WEIGHTS.map(([value, label]) => `<option value="${value}"${value === weight ? " selected" : ""}>${label}</option>`).join("")}
+            </select>
+            <p class="hint" id="effect-${esc(abbr)}"></p></li>`;
+        }).join("");
+        add.innerHTML = weights.size >= MAX_TEAMS
+          ? `<p><strong>${MAX_TEAMS} of ${MAX_TEAMS} used.</strong> Remove a team to add another.</p>`
+          : `<label for="add-team">Add a team (${weights.size} of ${MAX_TEAMS} used)</label>
+             <select id="add-team"><option value="">Choose a team…</option>
+               ${teams.filter((t) => !weights.has(t.abbreviation))
+                 .map((t) => `<option value="${esc(t.abbreviation)}">${esc(t.full_name)}</option>`).join("")}</select>
+             <button type="button" class="btn-small" id="add-button">Add team</button>`;
+        showEffects();
+      }
+
+      list.addEventListener("change", (e) => {
+        weights.set(e.target.closest("li").dataset.team, e.target.value);
+        showEffects();
+      });
+      list.addEventListener("click", (e) => {
+        if (!e.target.closest("button")) return;
+        const abbr = e.target.closest("li").dataset.team;
+        weights.delete(abbr);
+        showTeams();
+        teamStatus.textContent = `${byAbbr[abbr].name} removed, back to 1×. Save to keep the change.`;
+        form.querySelector("#teams-title").focus();  // the button that had focus is gone
+      });
+      // A button, not the menu's change event: arrowing through the menu with a
+      // keyboard would add the first team it passed.
+      add.addEventListener("click", (e) => {
+        if (e.target.id !== "add-button") return;
+        const abbr = add.querySelector("select").value;
+        if (!abbr) {
+          teamStatus.textContent = "Choose a team to add first.";
+          add.querySelector("select").focus();
+          return;
+        }
+        weights.set(abbr, "2");
+        showTeams();
+        teamStatus.textContent = `${byAbbr[abbr].name} added at 2×. Choose a weight, then save.`;
+        list.querySelector("li:last-child select").focus();
+      });
+      form.addEventListener("change", (e) => {
+        if (e.target.name === "topMode" || e.target.name === "topTeams") showEffects();
+      });
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        status.innerHTML = teamStatus.textContent = "";
+        clearFormError(main);
+        setBusy(form, "Saving…");
+        try {
+          await rpc("update_team_weights", {
+            p_league_id: league.league_id,
+            p_top_mode: form.topMode.value,
+            p_top_teams: Number(form.topTeams.value),
+            p_team_weights: Object.fromEntries([...weights].map(([team, w]) => [team, w === "top3" ? w : Number(w)])),
+          });
+        } catch (err) {
+          formError(main, `<strong>Weights NOT saved:</strong> ${esc(err.message)}`);
+          main.querySelector("#form-error").scrollIntoView({ block: "center" });
+          return;
+        } finally {
+          setBusy(form, null);
+          form.querySelector("button[type=submit]").focus({ preventScroll: true });  // disabling it dropped keyboard focus
+        }
+        showNotice(status, "<strong>✓ Weights saved.</strong>");
+        status.scrollIntoView({ block: "center" });
+      });
+      showTeams();
+    }
+
+    init();
+  </script>
+</body>
+</html>

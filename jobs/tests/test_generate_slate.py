@@ -5,6 +5,11 @@ import pytest
 import generate_slate
 
 
+def league_row(league_id, slate_size=7, top_mode="one", top_teams=6, team_weights=None):
+    return {"id": league_id, "slate_size": slate_size, "top_mode": top_mode,
+            "top_teams": top_teams, "team_weights": team_weights or {}}
+
+
 class FakeDb:
     def __init__(self):
         self.calls = []
@@ -12,7 +17,7 @@ class FakeDb:
     def select(self, table, params=()):
         self.calls.append(table)
         if table == "leagues":
-            return [{"id": 1, "slate_size": 7}]
+            return [league_row(1)]
         if table == "weeks":
             return [{"league_id": 1, "slate_generated_at": "2026-10-19T06:40:00-07:00"}]
         raise AssertionError(f"should not read {table} once the slate exists")
@@ -38,6 +43,7 @@ class MemoryDb:
 
     def __init__(self, sizes=None):
         self.sizes = {1: 7} if sizes is None else sizes  # league id -> games per week
+        self.settings = {}  # league id -> team weights settings
         self.weeks = {}   # league id -> week (week id = league id * 10)
         self.slates = {}  # week id -> slate_games rows
         self.fail_on = None
@@ -66,7 +72,7 @@ class MemoryDb:
         return {
             "weeks": list(self.weeks.values()),
             "teams": self.teams,
-            "leagues": [{"id": i, "slate_size": n} for i, n in self.sizes.items()],
+            "leagues": [league_row(i, n, **self.settings.get(i, {})) for i, n in self.sizes.items()],
             "team_records": [{"team_id": t["id"], "wins": t["id"], "losses": 10} for t in self.teams],
             "games": self.games,
         }[table]
@@ -151,11 +157,24 @@ def test_each_league_gets_its_own_slate(monkeypatch):
     assert [db.weeks[i]["slate_inputs"]["seed"] for i in (1, 2, 3)] == ["2026-9", "2-2026-9", "3-2026-9"]
 
 
-def test_only_the_house_league_uses_the_preferences(monkeypatch):
+def test_each_league_uses_its_own_weights(monkeypatch):
     db = MemoryDb({1: 7, 2: 7})
+    db.settings[2] = {"top_mode": "off", "team_weights": {"WAS": 0, "UTA": 0, "TOR": 0}}
     run(monkeypatch, db)
-    assert db.weeks[1]["slate_inputs"]["prefs"]["weights"] == {"SAC": 2.0, "LAL": 0.0}
-    assert db.weeks[2]["slate_inputs"]["prefs"] == {}
+    assert db.weeks[1]["slate_inputs"]["prefs"] == {"top_mode": "one", "top_teams": 6, "team_weights": {}}
+    assert db.weeks[2]["slate_inputs"]["prefs"] == {**db.settings[2], "top_teams": 6}
+    assert db.weeks[1]["slate_inputs"]["top_teams"] and not db.weeks[2]["slate_inputs"]["top_teams"]
+    blocked = {g["id"] for g in db.games if {g["home_team_id"], g["away_team_id"]} & {28, 29, 30}}
+    assert not blocked & {g["game_id"] for g in db.slate(2)}
+
+
+def test_a_week_with_only_blocked_teams_is_saved_empty(monkeypatch, capsys):
+    db = MemoryDb()
+    db.games = db.games[:1]  # ATL v BOS
+    db.settings[1] = {"team_weights": {"ATL": 0}}
+    run(monkeypatch, db)
+    assert db.weeks[1]["slate_generated_at"] and db.slate() == []
+    assert "never picks" in capsys.readouterr().out
 
 
 def test_other_leagues_never_change_the_house_leagues_slate(monkeypatch):
